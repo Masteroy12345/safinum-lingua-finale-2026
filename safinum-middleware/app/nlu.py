@@ -32,9 +32,9 @@ BILLERS = {"ENEO", "CAMWATER", "CANAL", "CAMTEL"}
 OPERATORS = {"MTN", "ORANGE", "CAMTEL"}
 
 TERM_KEYWORDS = {
-    "frais": ["frais", "fee", "fees", "charges", "njobdi", "njoɓdi", "kudin aiki", "kuɗin aiki", "fre", "njoa", "nsas", "commission"],
+    "frais": ["frais", "fee", "fees", "charges", "njobdi", "njoɓdi", "kudin aiki", "kuɗin aiki", "fre", "njoa", "nsas", "mintuma", "fétè", "fete", "yiyde", "mikata", "commission"],
     "solde": ["solde", "balance", "ceede keddiide", "ragowar kudi", "moni wom", "mòni wom", "mòni a lig", "moni a lig", "a lig ma", "moné a li'i", "mone a li'i", "mone ma tabe", "moni ma dia", "moni u nkon", "nkap ya tse", "nkap bwam"],
-    "plafond": ["plafond", "limit", "limite", "maximum", "keeri", "iyaka", "ndelo", "ndék", "ndek", "max"],
+    "plafond": ["plafond", "limit", "limite", "maximum", "keeri", "iyaka", "ndelo", "ndék", "ndek", "max", "montant maximum", "montant max", "maximum par operation"],
     "beneficiaire": ["beneficiaire", "bénéficiaire", "beneficiary", "destinataire", "heboowo", "heɓoowo", "mai karba", "môt a nyoñ", "mot a nyon", "mod a kos", "moto nu ma kusa", "mut a nkos", "we e nyam"],
     "reference": ["reference", "référence", "lambar shaida", "referaans", "referans", "recu", "reçu", "receipt"],
 }
@@ -232,6 +232,9 @@ def _parse_rules(
     # 2. Confirmation / Annulation / Correction (explicite cross-canal ou en attente)
     if re.search(r"\b(modifier|corriger|corrige|edit|gyara|canza|tyende|tyendé)\b", t) or (
         has_pending_tx and re.search(r"\b(changer|change|plutot|plutôt|instead|en fait|finalement|waylu|tukwa|henha|sûli|suli|shang|gyara|canza|tyende|tyendé)\b", t)
+    ) or (
+        # awaiting_field=amount ou beneficiary + saisie "2" = l'utilisateur choisit l'option "Changer"
+        awaiting_field in ("amount", "beneficiary") and t in {"2", "non", "no", "changer", "change", "autre", "other", "zal", "bwa", "ko'", "o ka"}
     ):
         params: dict[str, Any] = {}
         amt = extract_amount(raw)
@@ -245,8 +248,9 @@ def _parse_rules(
             params["beneficiary"] = ben
         return NLUResult(Intent.CORRECTION, params)
 
+    # 2b. CANCEL explicite — seulement si pas en awaiting_field actif
     if re.search(r"\b(annuler|cancel|habbit|timba|tebe|soke|jô'ôé|jô'é|jo'oe)\b", t) or (
-        has_pending_tx and re.search(r"\b(non|no|stop|bwa|tehe|kem|bôg|bog|bili|ben|ka'|a'a|momo|2)\b", t)
+        has_pending_tx and not awaiting_field and re.search(r"\b(non|no|stop|bwa|tehe|kem|bôg|bog|bili|ben|ka'|a'a|momo|2)\b", t)
     ):
         return NLUResult(Intent.CANCEL)
 
@@ -256,32 +260,38 @@ def _parse_rules(
         return NLUResult(Intent.CONFIRM)
 
     # 3. Changement de langue
-    if re.search(r"\b(langue|language|parler|speak|switch|demgal|harshe|harshen|nkobo|nkobô|bwea|hop|ghom|passer en|change language)\b", t):
+    if re.search(r"\b(langue|language|parler|parle|parlons|speak|switch|demgal|harshe|harshen|nkobo|nkobô|bwea|hop|ghom|passer en|change language|changer langue|en)\b", t) or \
+       extract_target_language(raw) is not None:
         target = extract_target_language(raw)
         if target:
             return NLUResult(Intent.LANGUAGE_SWITCH, {"target_language": target})
         return NLUResult(Intent.LANGUAGE_SWITCH, {"show_options": True})
 
     # 4. Explication de terminologie financière
-    if re.search(r"\b(c'est quoi|qu'est-ce que|explique|signifie|veut dire|definition|définition|what is|meaning|explain|wetin be|ko woni|menene|me nene|nje e ne|dze a ne|jé a ne|je a ne|kii ye|ka ba|kə ne)\b", t):
+    if re.search(r"\b(c'est quoi|c'est koi|kesquoi|kézako|qu'est-ce que|explique|signifie|veut dire|definition|définition|what is|meaning|explain|wetin be|ko woni|menene|me nene|nje e ne|dze a ne|jé a ne|je a ne|kii ye|ka ba|kə ne|a ne tan|ne tân|a bek|ne nge|nge a ne)\b", t):
         for term_key, kws in TERM_KEYWORDS.items():
             if any(k in t for k in kws):
                 return NLUResult(Intent.TERM_EXPLANATION, {"term": term_key})
         return NLUResult(Intent.TERM_EXPLANATION, {"term": "frais"})
 
     # 5. Consultation de solde (avec et sans le mot "solde")
-    if re.search(
-        r"\b(solde|balance|combien j'ai|combien il me reste|mon argent|voir mon compte|mon compte|moni weh remain|ceede keddiide|ceede maa|ragowar kudi|kudina|nawa ne|moné wom|mone wom|moné a li'i|mone a li'i|mòni wom|moni wom|mòni a lig|moni a lig|a lig ma|a ne va a ne tan|mone ma tabe|mone woe|moni ma dia|moni mongo|moni u nkon|moni won|nkap ya tse|nkap po|nkap bu)\b",
+    # Note: tester d'abord si le texte contient un verbe d'envoi pour ne pas confondre
+    # "fëb mòni" (envoyer argent) avec une consultation de solde
+    _has_transfer_verb = bool(re.search(
+        r"\b(envoyer|envoie|envoies|transferer|transférer|transfer|send|virement|aika|nel|neldude|lom|lôm|loma|lóma|lémèl|lemel|ntúm|ntum|tom|fëb|feb|njem|tondl|haaɓ|haab|yeel|mela|tuk)\b", t
+    ))
+    if not _has_transfer_verb and re.search(
+        r"\b(solde|balance|combien j'ai|combien il me reste|mon argent|voir mon compte|mon compte|moni weh remain|ceede keddiide|ceede maa|ragowar kudi|kudina|nawa ne|moné wom|mone wom|moné a li'i|mone a li'i|mòni wom|moni wom|mòni a lig|moni a lig|a lig ma|a ne va a ne tan|mone ma tabe|mone woe|moni ma dia|moni mongo|moni u nkon|moni won|nkap ya tse|nkap po|nkap bu|kudi|kuɗi|ceede|céédé|nkap|môné|mone|mòni)\b",
         t,
     ):
         return NLUResult(Intent.BALANCE_INQUIRY)
 
     # 6. Historique des transactions
-    if re.search(r"\b(historique|history|dernieres operations|dernières opérations|transactions|releve|relevé|golle ceede|tarihi|tarihina|mam me lôteya|mam me loteya|alom ya nde|bola|bilon|bivul)\b", t):
+    if re.search(r"\b(historique|history|dernieres operations|dernières opérations|transactions|releve|relevé|golle ceede|tarihi|tarihina|mam me lôteya|mam me loteya|alom ya nde|bola|bilon|bivul|mvog|mvog be|historical)\b", t):
         return NLUResult(Intent.TRANSACTION_HISTORY, {"limit": 5})
 
     # 7. Demande de frais (ne jamais inventer un montant si l'utilisateur ne l'a pas fourni)
-    if re.search(r"\b(frais|fee|fees|charges|tarif|commission|njobdi|njoɓdi|kudin aiki|kuɗin aiki|fre|njoa|nsas|combien coute|combien coûte|cout|coût)\b", t):
+    if re.search(r"\b(frais|fee|fees|charges|tarif|commission|njobdi|njoɓdi|kudin aiki|kuɗin aiki|fre|njoa|nsas|mintuma|fétè|fete|yiyde|mikata|combien coute|combien coûte|cout|coût)\b", t):
         amt = extract_amount(raw)
         op_type = "transfer"
         if re.search(r"\b(facture|bill|eneo|camwater|canal)\b", t):
@@ -333,7 +343,7 @@ def _parse_rules(
 
     # 11. Transfert d'argent (ou suite multi-tour transfert)
     if (
-        re.search(r"\b(envoyer|envoie|envoies|transferer|transférer|transfere|transfère|transfert|transfer|send|virement|aika|nel|neldude|lom|lôm|loma|lóma|lémèl|lemel|ntúm|ntum|tom)\b", t)
+        re.search(r"\b(envoyer|envoie|envoies|transferer|transférer|transfere|transfère|transfert|transfer|send|virement|aika|nel|neldude|lom|lôm|loma|lóma|lémèl|lemel|ntúm|ntum|tom|fëb|feb|njem|tondl|haaɓ|haab|yeel|mela|tuk)\b", t)
         or awaiting_field in ("amount", "beneficiary")
     ):
         amt = extract_amount(raw)
@@ -357,6 +367,9 @@ def _parse_rules(
             params["amount"] = amt_only
         if ph_only:
             params["to_phone"] = ph_only
+        # Numéro seul sans contexte de transfert en cours → demande de précision
+        if ph_only and not amt_only and not awaiting_field and not has_pending_tx:
+            return NLUResult(Intent.CLARIFICATION_NEEDED, {"to_phone": ph_only, "reason": "amount_missing"})
         return NLUResult(Intent.TRANSFER, params)
 
     return NLUResult(Intent.UNKNOWN)
