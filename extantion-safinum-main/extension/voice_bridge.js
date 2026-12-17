@@ -11,12 +11,12 @@
   window.__safinumVoiceBridgeInstalled = true;
 
   const TTS_ENDPOINTS = [
-    // 1. Vercel permanent (compte raveliop12345, jamais expiré)
-    "https://safinum-tts-v2.vercel.app/api/tts",
-    // 2. ngrok (middleware local, backup)
+    // 1. ngrok (middleware local avec ElevenLabs + montants/téléphones dynamiques)
     "https://maryellen-parchable-gertude.ngrok-free.dev/api/audio/tts",
-    // 3. localhost (dev local)
+    // 2. localhost (dev local)
     "http://127.0.0.1:3000/api/audio/tts",
+    // 3. Vercel (fallback)
+    "https://safinum-tts-v2.vercel.app/api/tts",
   ];
 
   // Mapping sandbox : yt = {fr:"fr-FR", en:"en-US", fub:"ff", hau:"ha"}
@@ -126,6 +126,125 @@
     WAV_CACHE.set(lang + "|" + text, url);
   }
 
+  // ─── Lecture dynamique et fluide des montants et numéros de téléphone ───────
+  // Fonctionne sur N'IMPORTE QUELLE somme / téléphone affiché dans n'importe quelle interface.
+  const FR_ONES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"];
+  const FR_TENS = ["", "dix", "vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"];
+  const EN_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+  const EN_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+  function intToFrWords(n, isFinal = true) {
+    if (n === 0) return "zéro";
+    if (n < 0) return "moins " + intToFrWords(-n, isFinal);
+    const parts = [];
+    if (n >= 1_000_000) {
+      const m = Math.floor(n / 1_000_000);
+      parts.push(m === 1 ? "un million" : `${intToFrWords(m, false)} millions`);
+      n %= 1_000_000;
+    }
+    if (n >= 1000) {
+      const k = Math.floor(n / 1000);
+      parts.push(k === 1 ? "mille" : `${intToFrWords(k, false)} mille`);
+      n %= 1000;
+    }
+    if (n >= 100) {
+      const c = Math.floor(n / 100);
+      const rem = n % 100;
+      if (c === 1) parts.push("cent");
+      else if (rem === 0 && isFinal) parts.push(`${FR_ONES[c]} cents`);
+      else parts.push(`${FR_ONES[c]} cent`);
+      n = rem;
+    }
+    if (n > 0) {
+      if (n <= 16) parts.push(FR_ONES[n]);
+      else if (n < 20) parts.push(`dix-${FR_ONES[n - 10]}`);
+      else {
+        const t = Math.floor(n / 10), u = n % 10;
+        if (t === 7 || t === 9) {
+          const sep = (t === 7 && u === 1) ? " et " : "-";
+          parts.push(`${FR_TENS[t]}${sep}${intToFrWords(10 + u, isFinal)}`);
+        } else if (u === 0) {
+          parts.push(t === 8 && isFinal ? "quatre-vingts" : FR_TENS[t]);
+        } else if (u === 1 && t !== 8) {
+          parts.push(`${FR_TENS[t]} et un`);
+        } else {
+          parts.push(`${FR_TENS[t]}-${FR_ONES[u]}`);
+        }
+      }
+    }
+    return parts.join(" ");
+  }
+
+  function intToEnWords(n) {
+    if (n === 0) return "zero";
+    if (n < 0) return "minus " + intToEnWords(-n);
+    const parts = [];
+    if (n >= 1_000_000) { parts.push(`${intToEnWords(Math.floor(n / 1_000_000))} million`); n %= 1_000_000; }
+    if (n >= 1000) { parts.push(`${intToEnWords(Math.floor(n / 1000))} thousand`); n %= 1000; }
+    if (n >= 100) { parts.push(`${EN_ONES[Math.floor(n / 100)]} hundred`); n %= 100; }
+    if (n > 0) {
+      if (n < 20) parts.push(EN_ONES[n]);
+      else {
+        const t = Math.floor(n / 10), u = n % 10;
+        parts.push(u === 0 ? EN_TENS[t] : `${EN_TENS[t]}-${EN_ONES[u]}`);
+      }
+    }
+    return parts.join(" ");
+  }
+
+  function formatSpeechDynamic(text, langCode) {
+    const isEn = String(langCode || "fr").toLowerCase() === "en";
+    const zeroWord = isEn ? "zero" : "zéro";
+    let t = String(text || "").replace(/[\u202f\u00a0]/g, " ");
+
+    const speakPair = (p) => (p.length === 2 && p[0] === "0")
+      ? (p === "00" ? `${zeroWord} ${zeroWord}` : `${zeroWord} ${p[1]}`)
+      : p;
+
+    // 1. Numéros de téléphone d'abord (pour ne jamais les confondre avec des montants)
+    t = t.replace(/(?:(?:\+|00)237[\s\-.]?|237[\s\-.]?)?[26](?:[\s\-.]?\d){8}\b/g, (raw) => {
+      const hasPlus = raw.trimStart().startsWith("+");
+      let digits = raw.replace(/\D/g, "");
+      let prefix = "";
+      if (digits.startsWith("00237") && digits.length === 14) { prefix = "+237, "; digits = digits.slice(5); }
+      else if (digits.startsWith("237") && digits.length === 12) { prefix = hasPlus ? "+237, " : "237, "; digits = digits.slice(3); }
+      if (digits.length === 9) {
+        const blocks = [digits[0], digits.slice(1, 3), digits.slice(3, 5), digits.slice(5, 7), digits.slice(7, 9)];
+        return prefix + [blocks[0], ...blocks.slice(1).map(speakPair)].join(", ");
+      }
+      return raw;
+    });
+
+    const signWord = (s) => (s === "-" || s === "\u2212") ? (isEn ? "minus " : "moins ") : (s === "+" ? "plus " : "");
+    const numWords = (v) => (v <= 999_999_999 ? (isEn ? intToEnWords(v) : intToFrWords(v)) : String(v));
+    const curWord = (v) => isEn ? (v === 1 ? "CFA franc" : "CFA francs") : (v <= 1 ? "franc CFA" : "francs CFA");
+
+    // 2. Montants explicites avec FCFA / XAF / CFA (entiers ou décimaux, signés ou non)
+    t = t.replace(/(^|[\s([:])(?:([+\-\u2212])\s*)?(\d{1,3}(?:[\s.,]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:FCFA|XAF|CFA)\b/gi,
+      (m, lead, sign, intPart, decPart) => {
+        const digits = intPart.replace(/[\s.,]/g, "");
+        if (!/^\d+$/.test(digits)) return m;
+        const val = parseInt(digits, 10);
+        let spoken = numWords(val);
+        if (decPart && /^\d+$/.test(decPart) && parseInt(decPart, 10) > 0) {
+          spoken += (isEn ? " point " : " virgule ") + numWords(parseInt(decPart, 10));
+        }
+        return `${lead}${signWord(sign)}${spoken} ${curWord(val)}`;
+      });
+
+    // 3. Montants formatés avec séparateurs de milliers sans devise immédiate (ex: "500 000 / jour", "−4 100")
+    t = t.replace(/(^|[\s([:])(?:([+\-\u2212])\s*)?(\d{1,3}(?:\s\d{3})+)(?!\d)/g,
+      (m, lead, sign, rawNum) => {
+        const digits = rawNum.replace(/\s+/g, "");
+        if (!/^\d+$/.test(digits)) return m;
+        return `${lead}${signWord(sign)}${numWords(parseInt(digits, 10))}`;
+      });
+
+    // 4. Devise résiduelle
+    t = t.replace(/\b(?:FCFA|XAF)\b/gi, isEn ? "CFA francs" : "francs CFA");
+    return t.replace(/\s{2,}/g, " ").trim();
+  }
+
   // ─── TTS API avec cache, logs et fallback ───────────────────────────────────
   let activeAudio = null;
   let playSeq = 0;
@@ -144,7 +263,7 @@
 
   async function playSafinumTTS(text, langCode, rate, lastUtterance) {
     const seq = ++playSeq;
-    const clean = (text || "").replace(/\s+/g, " ").trim();
+    const clean = formatSpeechDynamic((text || "").replace(/\s+/g, " ").trim(), langCode);
     if (!clean) { lastUtterance?.onend?.(new Event("end")); return; }
 
     // ── 1. Cache hit : lecture instantanée (0ms réseau) ──────────────────────
@@ -167,7 +286,7 @@
       try {
         const resp = await fetch(url, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "1" },
           body: JSON.stringify({ text: clean, language: langCode }),
         });
         const ct = resp.headers.get("content-type") || "";
@@ -309,7 +428,8 @@
     if (!langCode) return;
 
     const mainEl = document.querySelector("main, [role='main'], .channel-screen, .screen-content");
-    const text = (mainEl?.innerText || document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    const rawText = (mainEl?.innerText || document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    const text = formatSpeechDynamic(rawText, langCode).slice(0, 900);
     if (!text || cacheGet(text, langCode)) return;
 
     console.info("[Safinum] préchauffe →", langCode, text.slice(0, 50));
@@ -318,7 +438,7 @@
     for (const url of TTS_ENDPOINTS) {
       fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "1" },
         body: JSON.stringify({ text, language: langCode }),
       })
         .then((r) => r.ok && r.headers.get("content-type")?.includes("audio") ? r.blob() : null)

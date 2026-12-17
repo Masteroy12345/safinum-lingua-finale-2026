@@ -172,26 +172,35 @@ _TTS_FR_RULES: list[tuple[str, str]] = [
 _FR_ONES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"]
 _FR_TENS = ["", "dix", "vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"]
 
+_EN_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+_EN_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
 
-def _int_to_fr_words(n: int) -> str:
-    """Convertit un entier en toutes lettres en français pour que MMS-TTS lise les montants en syllabes."""
+
+def _int_to_fr_words(n: int, *, final: bool = True) -> str:
+    """Convertit un entier en toutes lettres en français pour une lecture audio naturelle et fluide."""
     if n == 0:
         return "zéro"
     if n < 0:
-        return "moins " + _int_to_fr_words(-n)
+        return "moins " + _int_to_fr_words(-n, final=final)
     parts: list[str] = []
     if n >= 1_000_000:
         m = n // 1_000_000
-        parts.append(("un million" if m == 1 else f"{_int_to_fr_words(m)} millions"))
+        parts.append("un million" if m == 1 else f"{_int_to_fr_words(m, final=False)} millions")
         n %= 1_000_000
     if n >= 1000:
         k = n // 1000
-        parts.append("mille" if k == 1 else f"{_int_to_fr_words(k)} mille")
+        parts.append("mille" if k == 1 else f"{_int_to_fr_words(k, final=False)} mille")
         n %= 1000
     if n >= 100:
         c = n // 100
-        parts.append("cent" if c == 1 else f"{_FR_ONES[c]} cent")
-        n %= 100
+        rem = n % 100
+        if c == 1:
+            parts.append("cent")
+        elif rem == 0 and final:
+            parts.append(f"{_FR_ONES[c]} cents")
+        else:
+            parts.append(f"{_FR_ONES[c]} cent")
+        n = rem
     if n > 0:
         if n <= 16:
             parts.append(_FR_ONES[n])
@@ -202,10 +211,10 @@ def _int_to_fr_words(n: int) -> str:
             if t in (7, 9):
                 sub = 10 + u
                 sep = " et " if (t == 7 and u == 1) else "-"
-                parts.append(f"{_FR_TENS[t]}{sep}{_int_to_fr_words(sub)}")
+                parts.append(f"{_FR_TENS[t]}{sep}{_int_to_fr_words(sub, final=final)}")
             else:
                 if u == 0:
-                    parts.append(_FR_TENS[t])
+                    parts.append("quatre-vingts" if (t == 8 and final) else _FR_TENS[t])
                 elif u == 1 and t != 8:
                     parts.append(f"{_FR_TENS[t]} et un")
                 else:
@@ -213,26 +222,59 @@ def _int_to_fr_words(n: int) -> str:
     return " ".join(parts)
 
 
+def _int_to_en_words(n: int) -> str:
+    """Convertit un entier en toutes lettres en anglais pour une lecture audio naturelle et fluide."""
+    if n == 0:
+        return "zero"
+    if n < 0:
+        return "minus " + _int_to_en_words(-n)
+    parts: list[str] = []
+    if n >= 1_000_000:
+        parts.append(f"{_int_to_en_words(n // 1_000_000)} million")
+        n %= 1_000_000
+    if n >= 1000:
+        parts.append(f"{_int_to_en_words(n // 1000)} thousand")
+        n %= 1000
+    if n >= 100:
+        parts.append(f"{_EN_ONES[n // 100]} hundred")
+        n %= 100
+    if n > 0:
+        if n < 20:
+            parts.append(_EN_ONES[n])
+        else:
+            t, u = n // 10, n % 10
+            parts.append(_EN_TENS[t] if u == 0 else f"{_EN_TENS[t]}-{_EN_ONES[u]}")
+    return " ".join(parts)
+
+
 def _expand_numbers_for_tts(text: str) -> str:
     """Transforme les montants (15 000 -> quinze mille) et numéros (677000002) en mots prononçables en syllabes."""
+    # Normalise les espaces insécables fines (\u202f, \u00a0) et signes de montant (+/-)
+    cleaned = text.replace("\u202f", " ").replace("\u00a0", " ")
     # 1. Numéros de téléphone camerounais (9 ou 12 chiffres) -> lus par paires/chiffres en mots
     def _phone_to_words(m: re.Match) -> str:
         digits = re.sub(r"\D", "", m.group(0))
         return " ".join(_FR_ONES[int(d)] for d in digits)
 
-    out = re.sub(r"(?:\+?237[\s\-\.]?)?[26](?:[\s\-\.]?\d){8}\b", _phone_to_words, text)
+    out = re.sub(r"(?:\+?237[\s\-\.]?)?[26](?:[\s\-\.]?\d){8}\b", _phone_to_words, cleaned)
 
-    # 2. Montants formatés avec espaces (ex: "15 000", "250 000", "5000")
+    # 2. Montants signés ou formatés avec espaces (ex: "−4 100", "+133 000", "15 000", "250 000", "5000")
     def _num_to_words(m: re.Match) -> str:
-        raw_digits = re.sub(r"[\s\.,]", "", m.group(0))
+        sign = m.group(1) or ""
+        raw_digits = re.sub(r"[\s\.,]", "", m.group(2))
         if not raw_digits.isdigit():
             return m.group(0)
         val = int(raw_digits)
+        prefix = ""
+        if sign in ("-", "\u2212"):
+            prefix = "moins "
+        elif sign == "+":
+            prefix = "plus "
         if val <= 999_999_999:
-            return _int_to_fr_words(val)
-        return " ".join(_FR_ONES[int(d)] for d in raw_digits)
+            return prefix + _int_to_fr_words(val)
+        return prefix + " ".join(_FR_ONES[int(d)] for d in raw_digits)
 
-    out = re.sub(r"\b\d{1,3}(?:[\s\.]\d{3})+\b|\b\d+\b", _num_to_words, out)
+    out = re.sub(r"(?:(?<=^)|(?<=[\s(\[:]))([+\-\u2212])?(\d{1,3}(?:[\s\.]\d{3})+|\d+)\b", _num_to_words, out)
     return out
 
 _PROTECTED_MULTI_NAME_RE = re.compile(
@@ -468,14 +510,15 @@ _ELEVENLABS_WAV_CACHE: OrderedDict[tuple[str, str, str, str], bytes] = OrderedDi
 _ELEVENLABS_CACHE_MAX = 96
 
 
-def _speak_phone_pair(pair: str) -> str:
+def _speak_phone_pair(pair: str, lang: str = "fr") -> str:
     """Prononce fidèlement chaque bloc de 2 chiffres sans avaler les zéros initiaux (00 -> zéro zéro, 09 -> zéro 9, 77 -> 77)."""
+    zero = "zero" if (lang or "fr").lower() == "en" else "zéro"
     if len(pair) == 2 and pair[0] == "0":
-        return "zéro zéro" if pair == "00" else f"zéro {pair[1]}"
+        return f"{zero} {zero}" if pair == "00" else f"{zero} {pair[1]}"
     return pair
 
 
-def _format_phones_for_natural_audio(text: str) -> str:
+def _format_phones_for_natural_audio(text: str, lang: str = "fr") -> str:
     """Récupère et décompose dynamiquement N'IMPORTE QUEL numéro de téléphone (variable) en blocs naturels camerounais.
 
     Exemples :
@@ -496,22 +539,94 @@ def _format_phones_for_natural_audio(text: str) -> str:
             digits = digits[3:]
         if len(digits) == 9:
             blocks = [digits[0], digits[1:3], digits[3:5], digits[5:7], digits[7:9]]
-            spoken = [blocks[0]] + [_speak_phone_pair(b) for b in blocks[1:]]
+            spoken = [blocks[0]] + [_speak_phone_pair(b, lang) for b in blocks[1:]]
             return prefix + ", ".join(spoken)
         # Repli générique pour tout autre numéro long (8-15 chiffres) : paires de 2 chiffres
         if 8 <= len(digits) <= 15:
             pairs = [digits[i:i + 2] for i in range(0, len(digits), 2)]
-            return (("+ " if has_plus else "") + ", ".join(_speak_phone_pair(p) for p in pairs)).strip()
+            return (("+ " if has_plus else "") + ", ".join(_speak_phone_pair(p, lang) for p in pairs)).strip()
         return raw
 
     return re.sub(r"(?:(?:\+|00)237[\s\-\.]?|237[\s\-\.]?)?[26](?:[\s\-\.]?\d){8}\b", _fmt, text)
+
+
+def _format_amounts_for_natural_audio(text: str, lang: str = "fr") -> str:
+    """Convertit dynamiquement N'IMPORTE QUEL montant (variable selon l'interface) en toutes lettres pour une lecture fluide.
+
+    Doit être exécuté APRÈS _format_phones_for_natural_audio pour ne jamais altérer les numéros de téléphone.
+    Exemples :
+    - 15 000 FCFA      -> quinze mille francs CFA
+    - 253\u202f177 FCFA -> deux cent cinquante-trois mille cent soixante-dix-sept francs CFA
+    - −4\u202f100 FCFA  -> moins quatre mille cent francs CFA
+    - +133\u202f000 FCFA -> plus cent trente-trois mille francs CFA
+    - 1 250,50 FCFA    -> mille deux cent cinquante virgule cinquante francs CFA
+    - 500 000 / jour   -> cinq cent mille / jour
+    """
+    is_en = (lang or "fr").lower() == "en"
+    t = text.replace("\u202f", " ").replace("\u00a0", " ")
+
+    def _sign_word(sign: str) -> str:
+        if sign in ("-", "\u2212"):
+            return "minus " if is_en else "moins "
+        if sign == "+":
+            return "plus "
+        return ""
+
+    def _val_to_words(val: int) -> str:
+        if val <= 999_999_999:
+            return _int_to_en_words(val) if is_en else _int_to_fr_words(val)
+        return str(val)
+
+    def _currency_word(val: int) -> str:
+        if is_en:
+            return "CFA franc" if val == 1 else "CFA francs"
+        return "franc CFA" if val in (0, 1) else "francs CFA"
+
+    # 1. Montants explicites suivis de FCFA / XAF / CFA (entiers ou décimaux, signés ou non)
+    def _fmt_currency(m: re.Match) -> str:
+        sign = m.group(1) or ""
+        int_part = re.sub(r"[\s\.,]", "", m.group(2))
+        dec_part = m.group(3)
+        if not int_part.isdigit():
+            return m.group(0)
+        val = int(int_part)
+        spoken = _val_to_words(val)
+        if dec_part and dec_part.isdigit() and int(dec_part) > 0:
+            dec_word = "point" if is_en else "virgule"
+            spoken = f"{spoken} {dec_word} {_val_to_words(int(dec_part))}"
+        return f"{_sign_word(sign)}{spoken} {_currency_word(val)}"
+
+    t = re.sub(
+        r"(?:(?<=^)|(?<=[\s(\[:]))(?:([+\-\u2212])\s*)?(\d{1,3}(?:[\s\.,]\d{3})+|\d+)(?:[,\.](\d{1,2}))?\s*(?:FCFA|XAF|CFA)\b",
+        _fmt_currency,
+        t,
+        flags=re.IGNORECASE,
+    )
+
+    # 2. Montants formatés avec séparateurs de milliers sans devise immédiate (ex: "500 000 / jour", "−4 100", "+133 000")
+    def _fmt_grouped(m: re.Match) -> str:
+        sign = m.group(1) or ""
+        raw_num = m.group(2)
+        digits = re.sub(r"\s+", "", raw_num)
+        if not digits.isdigit():
+            return m.group(0)
+        val = int(digits)
+        return f"{_sign_word(sign)}{_val_to_words(val)}"
+
+    t = re.sub(
+        r"(?:(?<=^)|(?<=[\s(\[:]))(?:([+\-\u2212])\s*)?(\d{1,3}(?:\s\d{3})+)(?!\d)",
+        _fmt_grouped,
+        t,
+    )
+    return t
 
 
 def _prepare_elevenlabs_native_text(text: str, lang: str = "fr") -> str:
     """Prépare le texte natif pour une lecture UNIQUE ElevenLabs en copiant la tonalité du dataset SOREVA.
 
     - Applique les tons et voyelles natives extraits de SOREVA (sans toucher aux noms propres, chiffres ni FCFA).
-    - Formate les numéros de téléphone en blocs naturels (6, 77, 00, 00, 02) afin qu'ils soient lus normalement sans traduction.
+    - Formate les numéros de téléphone en blocs naturels (6, 77, zéro zéro, zéro zéro, zéro 2) sans traduction.
+    - Convertit dynamiquement tout montant (15 000 FCFA, −4 100 FCFA, 253 177 FCFA, etc.) en toutes lettres fluides.
     - Aucun découpage ni mélange de deux fichiers audio : génère un seul texte fluide lu d'une seule traite.
     """
     t = unicodedata.normalize("NFC", text or "").strip()
@@ -523,9 +638,11 @@ def _prepare_elevenlabs_native_text(text: str, lang: str = "fr") -> str:
         t = _apply_outside_protected(t, lambda seg: apply_native_tonality(seg, lang))
     except Exception:
         pass
-    t = _format_phones_for_natural_audio(t)
-    t = re.sub(r"\bFCFA\b", "francs CFA", t, flags=re.IGNORECASE)
-    t = re.sub(r"\bXAF\b", "francs CFA", t, flags=re.IGNORECASE)
+    t = _format_phones_for_natural_audio(t, lang)
+    t = _format_amounts_for_natural_audio(t, lang)
+    currency_fallback = "CFA francs" if (lang or "fr").lower() == "en" else "francs CFA"
+    t = re.sub(r"\bFCFA\b", currency_fallback, t, flags=re.IGNORECASE)
+    t = re.sub(r"\bXAF\b", currency_fallback, t, flags=re.IGNORECASE)
     t = re.sub(r"\bTRX-([A-Za-z0-9]+)\b", r"référence \1", t, flags=re.IGNORECASE)
     return re.sub(r"\s{2,}", " ", t).strip()
 

@@ -78,9 +78,96 @@ function validateText(text) {
   return true;
 }
 
+// ── Lecture dynamique et fluide des montants et numéros de téléphone ────────
+const FR_ONES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"];
+const FR_TENS = ["", "dix", "vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"];
+const EN_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const EN_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+function intToFrWords(n, isFinal = true) {
+  if (n === 0) return "zéro";
+  if (n < 0) return "moins " + intToFrWords(-n, isFinal);
+  const parts = [];
+  if (n >= 1_000_000) { const m = Math.floor(n / 1_000_000); parts.push(m === 1 ? "un million" : `${intToFrWords(m, false)} millions`); n %= 1_000_000; }
+  if (n >= 1000) { const k = Math.floor(n / 1000); parts.push(k === 1 ? "mille" : `${intToFrWords(k, false)} mille`); n %= 1000; }
+  if (n >= 100) { const c = Math.floor(n / 100), rem = n % 100; parts.push(c === 1 ? "cent" : (rem === 0 && isFinal ? `${FR_ONES[c]} cents` : `${FR_ONES[c]} cent`)); n = rem; }
+  if (n > 0) {
+    if (n <= 16) parts.push(FR_ONES[n]);
+    else if (n < 20) parts.push(`dix-${FR_ONES[n - 10]}`);
+    else {
+      const t = Math.floor(n / 10), u = n % 10;
+      if (t === 7 || t === 9) parts.push(`${FR_TENS[t]}${(t === 7 && u === 1) ? " et " : "-"}${intToFrWords(10 + u, isFinal)}`);
+      else if (u === 0) parts.push(t === 8 && isFinal ? "quatre-vingts" : FR_TENS[t]);
+      else if (u === 1 && t !== 8) parts.push(`${FR_TENS[t]} et un`);
+      else parts.push(`${FR_TENS[t]}-${FR_ONES[u]}`);
+    }
+  }
+  return parts.join(" ");
+}
+
+function intToEnWords(n) {
+  if (n === 0) return "zero";
+  if (n < 0) return "minus " + intToEnWords(-n);
+  const parts = [];
+  if (n >= 1_000_000) { parts.push(`${intToEnWords(Math.floor(n / 1_000_000))} million`); n %= 1_000_000; }
+  if (n >= 1000) { parts.push(`${intToEnWords(Math.floor(n / 1000))} thousand`); n %= 1000; }
+  if (n >= 100) { parts.push(`${EN_ONES[Math.floor(n / 100)]} hundred`); n %= 100; }
+  if (n > 0) {
+    if (n < 20) parts.push(EN_ONES[n]);
+    else { const t = Math.floor(n / 10), u = n % 10; parts.push(u === 0 ? EN_TENS[t] : `${EN_TENS[t]}-${EN_ONES[u]}`); }
+  }
+  return parts.join(" ");
+}
+
+function formatDynamicNumbers(text, lang) {
+  const isEn = String(lang || "fr").toLowerCase() === "en";
+  const zeroWord = isEn ? "zero" : "zéro";
+  let t = String(text || "").replace(/[\u202f\u00a0]/g, " ");
+  const speakPair = (p) => (p.length === 2 && p[0] === "0") ? (p === "00" ? `${zeroWord} ${zeroWord}` : `${zeroWord} ${p[1]}`) : p;
+
+  t = t.replace(/(?:(?:\+|00)237[\s\-.]?|237[\s\-.]?)?[26](?:[\s\-.]?\d){8}\b/g, (raw) => {
+    const hasPlus = raw.trimStart().startsWith("+");
+    let digits = raw.replace(/\D/g, "");
+    let prefix = "";
+    if (digits.startsWith("00237") && digits.length === 14) { prefix = "+237, "; digits = digits.slice(5); }
+    else if (digits.startsWith("237") && digits.length === 12) { prefix = hasPlus ? "+237, " : "237, "; digits = digits.slice(3); }
+    if (digits.length === 9) {
+      const blocks = [digits[0], digits.slice(1, 3), digits.slice(3, 5), digits.slice(5, 7), digits.slice(7, 9)];
+      return prefix + [blocks[0], ...blocks.slice(1).map(speakPair)].join(", ");
+    }
+    return raw;
+  });
+
+  const signWord = (s) => (s === "-" || s === "\u2212") ? (isEn ? "minus " : "moins ") : (s === "+" ? "plus " : "");
+  const numWords = (v) => (v <= 999_999_999 ? (isEn ? intToEnWords(v) : intToFrWords(v)) : String(v));
+  const curWord = (v) => isEn ? (v === 1 ? "CFA franc" : "CFA francs") : (v <= 1 ? "franc CFA" : "francs CFA");
+
+  t = t.replace(/(^|[\s([:])(?:([+\-\u2212])\s*)?(\d{1,3}(?:[\s.,]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:FCFA|XAF|CFA)\b/gi,
+    (m, lead, sign, intPart, decPart) => {
+      const digits = intPart.replace(/[\s.,]/g, "");
+      if (!/^\d+$/.test(digits)) return m;
+      const val = parseInt(digits, 10);
+      let spoken = numWords(val);
+      if (decPart && /^\d+$/.test(decPart) && parseInt(decPart, 10) > 0) {
+        spoken += (isEn ? " point " : " virgule ") + numWords(parseInt(decPart, 10));
+      }
+      return `${lead}${signWord(sign)}${spoken} ${curWord(val)}`;
+    });
+
+  t = t.replace(/(^|[\s([:])(?:([+\-\u2212])\s*)?(\d{1,3}(?:\s\d{3})+)(?!\d)/g,
+    (m, lead, sign, rawNum) => {
+      const digits = rawNum.replace(/\s+/g, "");
+      if (!/^\d+$/.test(digits)) return m;
+      return `${lead}${signWord(sign)}${numWords(parseInt(digits, 10))}`;
+    });
+
+  t = t.replace(/\b(?:FCFA|XAF)\b/gi, isEn ? "CFA francs" : "francs CFA");
+  return t.replace(/\s{2,}/g, " ").trim();
+}
+
 // ── Phonétique ─────────────────────────────────────────────────────────────
-function applyPhonetics(text) {
-  let t = text;
+function applyPhonetics(text, lang = "fr") {
+  let t = formatDynamicNumbers(text, lang);
   for (const [re, rep] of PHON) t = t.replace(re, rep);
   return t;
 }
@@ -123,7 +210,7 @@ export default async function handler(req, res) {
   }
 
   // Préparer le texte phonétique (sans données personnelles — le middleware les a déjà retirées)
-  const ttsText = applyPhonetics(rawText.trim());
+  const ttsText = applyPhonetics(rawText.trim(), lang);
   const langCode = ELEVEN_LANG[lang] ?? ELEVEN_LANG.default;
 
   // Clés depuis les variables d'environnement Vercel (jamais dans le code)

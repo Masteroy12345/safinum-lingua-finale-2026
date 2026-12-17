@@ -601,7 +601,7 @@
       try {
         const resp = await fetch(base, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "1" },
           body: JSON.stringify({ text: clean, language: langCode || "fr" }),
         });
         if (!resp.ok || !(resp.headers.get("content-type") || "").includes("audio")) continue;

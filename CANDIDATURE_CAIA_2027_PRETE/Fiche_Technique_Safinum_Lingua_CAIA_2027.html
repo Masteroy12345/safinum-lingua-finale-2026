@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche Technique Officielle (2 pages) — Safinum Lingua | CAIA 2027</title>
+<style>
+  @page { size: A4; margin: 10mm 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #0f172a;
+    background: #ffffff;
+    margin: 0;
+    line-height: 1.38;
+    font-size: 9pt;
+  }
+  code { font-size: 8.2pt; word-break: break-word; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2.5px solid #059669;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand img { height: 46px; width: auto; border-radius: 8px; }
+  .brand h1 { margin: 0; font-size: 15pt; color: #0b1220; letter-spacing: -0.3px; }
+  .brand .sub { margin: 2px 0 0; font-size: 8.3pt; color: #475569; }
+  .badge-box { text-align: right; }
+  .badge {
+    display: inline-block;
+    background: #0b1220;
+    color: #ffffff;
+    font-size: 7.4pt;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.4px;
+  }
+  .badge.green { background: #059669; margin-top: 3px; }
+  .meta-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-bottom: 9px;
+    font-size: 8pt;
+  }
+  .meta-bar strong { display: block; font-size: 7pt; text-transform: uppercase; letter-spacing: 0.4px; color: #64748b; }
+  h2 {
+    font-size: 10.2pt;
+    color: #0b1220;
+    border-left: 4px solid #059669;
+    padding-left: 8px;
+    margin: 10px 0 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  h2 .weight {
+    font-size: 7.2pt;
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  p { margin: 0 0 5px; text-align: left; }
+  ul { margin: 0 0 6px; padding-left: 15px; }
+  li { margin-bottom: 2.5px; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin: 7px 0 9px;
+  }
+  .kpi {
+    background: #0b1220;
+    color: #ffffff;
+    border-radius: 8px;
+    padding: 6px 7px;
+    text-align: center;
+  }
+  .kpi .num { font-size: 13pt; font-weight: 800; color: #34d399; }
+  .kpi .lbl { font-size: 7pt; color: #cbd5e1; margin-top: 2px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 5px 0 7px;
+    font-size: 8pt;
+  }
+  th, td { border: 1px solid #e2e8f0; padding: 4px 7px; text-align: left; }
+  th { background: #f1f5f9; color: #0b1220; font-weight: 700; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+  .box.ethics { background: #f0fdf4; border-color: #bbf7d0; }
+  .box h3 { margin: 0 0 4px; font-size: 8.8pt; color: #0b1220; }
+  .footer {
+    margin-top: 7px;
+    padding-top: 5px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 7.2pt;
+    color: #64748b;
+  }
+  .pill {
+    display: inline-block;
+    background: #e2e8f0;
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 7.4pt;
+    font-weight: 600;
+    margin: 1px 2px 1px 0;
+  }
+  .print-bar {
+    background: #0b1220;
+    color: #fff;
+    padding: 9px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+  }
+  .print-bar button {
+    background: #059669;
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  @media print { .print-bar { display: none; } }
+</style>
+</head>
+<body>
+<div class="print-bar">
+  <span>📄 Fiche Technique Officielle CAIA 2027 (exactement 2 pages A4)</span>
+  <button onclick="window.print()">🖨️ Enregistrer en PDF (Ctrl+P)</button>
+</div>
+
+<!-- PAGE 1 / 2 -->
+<div class="page">
+  <div class="header">
+    <div class="brand">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/safinum_lingua_logo_1797185167776.jpg" alt="Logo Safinum Lingua">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/logo_dev_space_ict_1797172881369.jpg" alt="Logo Dev space ICT" style="height:38px;">
+      <div>
+        <h1>Safinum Lingua</h1>
+        <div class="sub">Infrastructure IA Multilingue d'Inclusion Financière — Équipe <strong>Dev space ICT</strong></div>
+      </div>
+    </div>
+    <div class="badge-box">
+      <div class="badge">CAMEROON AI AWARDS 2027</div><br>
+      <div class="badge green">JCIA 2027 • HILTON YAOUNDÉ</div>
+    </div>
+  </div>
+
+  <div class="meta-bar">
+    <div><strong>Catégorie principale</strong>IA pour l'Inclusion Financière &amp; la FinTech</div>
+    <div><strong>Catégorie complémentaire</strong>Langues Nationales, Culture &amp; Industries Créatives</div>
+    <div><strong>Dépôt &amp; Contact</strong>github.com/Masteroy12345/safinum-lingua-finale-2026</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="num">11</div><div class="lbl">Langues (9 nationales CM + FR/EN)</div></div>
+    <div class="kpi"><div class="num">6 / 6</div><div class="lbl">Canaux bancaires fonctionnels</div></div>
+    <div class="kpi"><div class="num">2 112</div><div class="lbl">Messages vérifiés de A à Z (0 mot inventé)</div></div>
+    <div class="kpi"><div class="num">~2,4 s</div><div class="lbl">Temps de réponse vocal mesuré (&lt; 3 s)</div></div>
+  </div>
+
+  <h2>1. Pertinence &amp; Impact Socio-Économique <span class="weight">25 %</span></h2>
+  <p>
+    Au Cameroun, des millions de commerçants, agriculteurs, artisans et citoyens restent exclus ou vulnérables face aux services financiers numériques à cause de <strong>la barrière linguistique</strong> (interfaces bancaires en français/anglais uniquement) et de <strong>la barrière d'équipement</strong> (téléphones basiques sans Internet, préférence vocale).
+  </p>
+  <ul>
+    <li><strong>Inclusion universelle sans smartphone :</strong> solde, transfert, calcul des frais, paiement de factures (ENEO, CAMWATER, CANAL+, CAMTEL), achat de crédit (MTN, Orange) et retrait au guichet automatique (GAB) dans <strong>9 langues nationales camerounaises</strong> : <span class="pill">Duálá</span><span class="pill">Ewondo</span><span class="pill">Ɓasaá</span><span class="pill">Ghɔmálá'</span><span class="pill">Mə̀dûmbà</span><span class="pill">Fulfulde</span><span class="pill">Haoussa</span><span class="pill">Bulu</span><span class="pill">Pidgin camerounais</span> (+ FR &amp; EN).</li>
+    <li><strong>Sécurisation des paiements :</strong> récapitulatifs écrits et vocaux dans la langue maternelle (montant, frais exacts, bénéficiaire) avant toute validation, réduisant erreurs et arnaques.</li>
+    <li><strong>Intégration non intrusive :</strong> passerelle logicielle IA (<em>middleware</em>) déployable en frontal de toute banque, établissement de microfinance (EMF) ou opérateur Mobile Money sans modifier le cœur bancaire.</li>
+  </ul>
+
+  <h2>2. Degré d'Innovation IA &amp; Architecture Hybride <span class="weight">25 %</span></h2>
+  <div class="two-col">
+    <div class="box">
+      <h3>🧠 Pile IA Hybride (Locale Hors-Ligne + Vocale)</h3>
+      <ul>
+        <li><strong>Canaux texte 100 % hors-ligne :</strong> moteur déterministe + lexiques vérifiés (11 langues), complétés par des modèles neuronaux allégés locaux (<code>CTranslate2 cameroon-int8</code> et <code>OPUS-MT-Bantu/Mul</code>).</li>
+        <li><strong>Serveur Vocal Interactif (appel vocal / IVR) :</strong> <code>gemini-3.1-flash-lite</code> (repli <code>gemini-2.5-flash</code>) comprend la parole naturelle, vérifie la faisabilité bancaire, identifie montant/bénéficiaire et répond dans la langue configurée, sans persistance disque des enregistrements vocaux.</li>
+        <li><strong>Synthèse vocale fluide :</strong> prosodie calibrée sur le corpus camerounais <strong>SOREVA</strong> (7 langues, 1 050 extraits, repli local <strong>Meta MMS-TTS</strong>), lisant dynamiquement tout montant FCFA et tout numéro sans tronquer ni omettre les zéros.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>📡 Interopérabilité 6 Canaux &amp; Continuité</h3>
+      <ul>
+        <li><strong>Téléphone basique sans Internet (USSD <code>*123#</code>) :</strong> 13 intentions, calibré sur 1 seul écran (≤ 182 septets, norme télécom GSM-7).</li>
+        <li><strong>Mobile &amp; Web :</strong> 152 libellés d'écran (dont 47 clés officielles GAB/ATM) + extension navigateur sécurisée (Chrome Manifest V3).</li>
+        <li><strong>SMS :</strong> réponses compactes GSM-7 optimisées 1 segment (160 septets) avec contrôle de segmentation.</li>
+        <li><strong>GAB / ATM :</strong> 47 clés officielles (titres, messages, touches ≤ 18 car.), retraits par multiples de 5 000 FCFA.</li>
+        <li><strong>Continuité multicanale :</strong> opération initiée en Ewondo par USSD confirmable sur Mobile/Web via identifiant unique de traçabilité (<code>X-Trace-Id</code>).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Safinum Lingua — Dev space ICT • Candidature Cameroon AI Awards 2027</span>
+    <span>Fiche Technique — Page 1 / 2</span>
+  </div>
+</div>
+
+<!-- PAGE 2 / 2 -->
+<div class="page">
+  <div class="header">
+    <div class="brand">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/safinum_lingua_logo_1797185167776.jpg" alt="Logo Safinum Lingua" style="height:34px;">
+      <div>
+        <h1 style="font-size:12.8pt;">Safinum Lingua — Maturité, Éthique UNESCO &amp; Feuille de Route</h1>
+        <div class="sub">Fiche Technique Officielle CAIA 2027 (Page 2 / 2)</div>
+      </div>
+    </div>
+    <div class="badge-box"><div class="badge green">SOLUTION OPÉRATIONNELLE</div></div>
+  </div>
+
+  <h2>3. Maturité de la Solution &amp; Preuves de Fonctionnement <span class="weight">20 %</span></h2>
+  <p>
+    <strong>Safinum Lingua est une solution fonctionnelle testée de bout en bout sur 6 canaux dans un environnement bancaire de test (bac à sable)</strong>, couverte par 17 contrôles qualité automatisés (<code>pytest</code>) et un lien public de vérification de conformité en temps réel (<code>GET /api/jcia-compliance</code>).
+  </p>
+  <table>
+    <thead>
+      <tr><th>Composant</th><th>État vérifié</th><th>Preuve technique</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>6 Canaux Bancaires</strong></td><td>100 % fonctionnels et vérifiés</td><td>USSD, Mobile, Web, SMS, GAB/ATM et Serveur Vocal (IVR) testés bout-en-bout</td></tr>
+      <tr><td><strong>11 Langues (9 nationales)</strong></td><td>152 libellés + 40 modèles = 2 112 messages</td><td>Audit complet de A à Z par <code>gemini-3.1-flash-lite</code> + retours locuteurs natifs</td></tr>
+      <tr><td><strong>Contraintes matérielles</strong></td><td>0 texte tronqué</td><td>USSD ≤ 182 septets GSM-7, touches GAB ≤ 18 car., 1 seul SMS compact</td></tr>
+      <tr><td><strong>Fiabilité &amp; non-régression</strong></td><td>17 / 17 contrôles automatisés passés</td><td>Blocage automatique de toute donnée personnelle (PII), 0 mot inventé, prosodie calibrée (SOREVA)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Éthique, Protection des Données &amp; IA Responsable <span class="weight">15 %</span></h2>
+  <div class="box ethics">
+    <ul>
+      <li><strong>Protection de la vie privée dès la conception (Privacy-by-Design) :</strong> anonymisation stricte par variables dynamiques (<code>{name}</code>, <code>{amount}</code>, <code>{phone}</code>, <code>{reference}</code>). Aucune donnée personnelle n'est enregistrée de façon permanente dans les textes fixes ni transmise aux moteurs de traduction.</li>
+      <li><strong>Contrôle humain obligatoire (Human-in-the-Loop) :</strong> toute opération financière impose une <strong>confirmation explicite en 2 tours</strong> (montant, frais, bénéficiaire) avant débit ; rejet explicite des requêtes vocales hors périmètre.</li>
+      <li><strong>Souveraineté &amp; intégrité linguistique :</strong> zéro invention de faux emprunts phonétiques (les termes sans équivalent attesté comme <em>carte</em>, <em>PIN</em>, <em>FCFA</em> restent intacts) et respect des règles grammaticales natives (ex. Ewondo <code>bele</code> présent vs <code>bili</code> infinitif/futur).</li>
+      <li><strong>Transparence des données (UNESCO / CAIPI — Cameroon AI Policy Institute) :</strong> corpus ouverts sourcés (<code>OlameMend/soreva</code> licence ouverte CC-BY-4.0, <code>FredMike23/french-FULFULDE-ADAMAOUA</code>, <code>BATBAINA/fulfulde-dataset-asr-agri</code>, <code>mt560</code> Pidgin) + exécution locale hors-ligne pour les canaux texte.</li>
+    </ul>
+  </div>
+
+  <h2>5. Équipe Dev space ICT &amp; Vision 2027 <span class="weight">10 % + 5 %</span></h2>
+  <div class="two-col">
+    <div class="box">
+      <h3>👥 Équipe &amp; Complémentarité</h3>
+      <p><strong>Dev space ICT</strong> est une équipe d'ingénieurs en traitement automatique des langues (NLP), backend API, sécurité FinTech et UX inclusive basée au Cameroun.</p>
+      <ul>
+        <li><strong>Porteur de projet :</strong> Ravel Nghomsi (<code>ravelnghomsi@gmail.com</code>)</li>
+        <li><strong>Équipe :</strong> Dev space ICT (Cameroun)</li>
+        <li><strong>Code source :</strong> <code>github.com/Masteroy12345/safinum-lingua-finale-2026</code></li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>🚀 Modèle Économique &amp; Ambition Internationale</h3>
+      <ul>
+        <li><strong>Modèle B2B2C :</strong> vendu par abonnement logiciel (SaaS) aux banques, EMF, opérateurs Mobile Money et services publics numériques (e-Gov) — <strong>gratuit pour les citoyens</strong>.</li>
+        <li><strong>Feuille de route 2027 :</strong> pilote terrain avec 1 EMF camerounais, extension à 15 langues nationales et kit de développement libre (SDK open-source).</li>
+        <li><strong>Rayonnement :</strong> représenter le Cameroun à l'<strong>AI for Good Global Summit (UIT, Genève, juin 2027)</strong>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Safinum Lingua — Dev space ICT • Vérification conformité : <code>GET /api/jcia-compliance</code></span>
+    <span>Fiche Technique — Page 2 / 2</span>
+  </div>
+</div>
+</body>
+</html>

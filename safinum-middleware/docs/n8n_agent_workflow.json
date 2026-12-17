@@ -1,0 +1,201 @@
+{
+  "name": "Safinum Lingua — Agent IA Audio/NLP",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "assistant",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-entry",
+      "name": "🎯 Webhook Entrée",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "safinum-lingua-agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json;\nconst task = body.task || 'nlp_analyze';\nconst language = body.language || 'fr';\nconst text = body.text || '';\nconst audio_b64 = body.audio_b64 || '';\nconst context = body.context || {};\n\nreturn [{\n  json: {\n    task,\n    language,\n    text,\n    audio_b64,\n    context,\n    team_id: body.team_id || 'dev-space-ict',\n    language_label: body.language_label || language,\n    has_audio: audio_b64.length > 0,\n    has_text: text.length > 0,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "parse-input",
+      "name": "🔍 Parser Entrée",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "task-ivr",
+              "leftValue": "={{ $json.task }}",
+              "rightValue": "full_ivr_pipeline",
+              "operator": {"type": "string", "operation": "equals"}
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-task",
+      "name": "🔀 Routage Tâche",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "model": "gemini-2.0-flash-exp",
+        "options": {
+          "maxTokens": 512,
+          "temperature": 0
+        },
+        "messages": {
+          "values": [
+            {
+              "role": "user",
+              "content": "=Tu es un assistant bancaire camerounais multilingue (Safinum Lingua).\n\nLangue configurée : {{ $('🔍 Parser Entrée').item.json.language_label }} ({{ $('🔍 Parser Entrée').item.json.language }})\n\nTexte de l'utilisateur : {{ $('🔍 Parser Entrée').item.json.text }}\n\nAnalyse la demande et réponds UNIQUEMENT en JSON :\n{\n  \"intent\": \"BALANCE_INQUIRY|TRANSFER|FEE_INQUIRY|TRANSACTION_HISTORY|AIRTIME_PURCHASE|BILL_PAYMENT|CONFIRM|CANCEL|CLARIFICATION_NEEDED|UNKNOWN\",\n  \"feasible\": true|false,\n  \"parameters\": {\"amount\": null, \"to_phone\": null, \"beneficiary\": null, \"biller\": null, \"operator\": null},\n  \"response_text\": \"Réponse en {{ $('🔍 Parser Entrée').item.json.language_label }} (max 180 caractères)\",\n  \"confidence\": 0.0 à 1.0\n}"
+            }
+          ]
+        }
+      },
+      "id": "nlp-analyze",
+      "name": "🧠 NLP Analyse (Gemini)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [900, 160]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('🔍 Parser Entrée').item.json;\nconst audioB64 = input.audio_b64;\nconst language = input.language;\nconst langLabel = input.language_label;\nconst context = input.context || {};\n\n// Préparer l'appel Gemini Audio (via HTTP node)\nreturn [{\n  json: {\n    audio_b64: audioB64,\n    language,\n    lang_label: langLabel,\n    context_str: JSON.stringify(context),\n    model: 'gemini-3.1-flash-lite',\n    prompt_type: 'ivr_audio_analysis'\n  }\n}];"
+      },
+      "id": "prepare-ivr",
+      "name": "🎙️ Préparer IVR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parser la réponse NLP Gemini\nlet raw = $input.first().json?.text || $input.first().json?.content || '{}';\nif (typeof raw === 'object') raw = JSON.stringify(raw);\n\n// Extraire JSON de la réponse\nconst match = raw.match(/\\{[\\s\\S]*\\}/);\nlet parsed = {};\nif (match) {\n  try { parsed = JSON.parse(match[0]); } catch(e) {}\n}\n\nreturn [{\n  json: {\n    ok: true,\n    intent: parsed.intent || 'UNKNOWN',\n    feasible: parsed.feasible !== false,\n    parameters: parsed.parameters || {},\n    response_text: parsed.response_text || '',\n    confidence: parsed.confidence || 0.5,\n    mode: 'n8n_gemini_nlp'\n  }\n}];"
+      },
+      "id": "parse-nlp-response",
+      "name": "📊 Parser Réponse NLP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 160]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Simuler une réponse IVR structurée (en attendant la connexion audio Gemini)\nconst input = $('🔍 Parser Entrée').item.json;\nreturn [{\n  json: {\n    ok: true,\n    transcript: '',\n    detected_language: input.language,\n    feasible: false,\n    intent: 'CLARIFICATION_NEEDED',\n    parameters: {},\n    reply: 'Audio reçu — traitement en cours par le pipeline Gemini.',\n    mode: 'n8n_ivr_pipeline'\n  }\n}];"
+      },
+      "id": "process-ivr",
+      "name": "🔊 Traiter IVR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 420]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true},
+          "conditions": [
+            {
+              "id": "task-translate",
+              "leftValue": "={{ $('🔍 Parser Entrée').item.json.task }}",
+              "rightValue": "translate",
+              "operator": {"type": "string", "operation": "equals"}
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "route-translate",
+      "name": "🔀 Route Traduction",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 580]
+    },
+    {
+      "parameters": {
+        "model": "gemini-2.0-flash-exp",
+        "options": {"maxTokens": 256, "temperature": 0},
+        "messages": {
+          "values": [
+            {
+              "role": "user",
+              "content": "=Traduis ce texte en {{ $('🔍 Parser Entrée').item.json.language_label }} (code: {{ $('🔍 Parser Entrée').item.json.language }}).\n\nTexte source : {{ $('🔍 Parser Entrée').item.json.text }}\n\nRègles STRICTES :\n1. Ne traduis PAS les noms propres, montants en FCFA, numéros de téléphone.\n2. Ne crée PAS de faux emprunts phonétiques pour les termes sans équivalent attesté.\n3. Réponds UNIQUEMENT avec le texte traduit, sans explication."
+            }
+          ]
+        }
+      },
+      "id": "translate-gemini",
+      "name": "🌍 Traduction Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [1120, 580]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst translated = input?.text || input?.content || input?.translated || '';\nreturn [{\n  json: {\n    ok: true,\n    translated: translated.trim(),\n    mode: 'n8n_gemini_translate'\n  }\n}];"
+      },
+      "id": "parse-translate",
+      "name": "✅ Parser Traduction",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 580]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fusion des résultats de toutes les branches\nconst items = $input.all();\nconst result = items[0]?.json || {ok: false, error: 'no_result'};\nreturn [{ json: result }];"
+      },
+      "id": "merge-results",
+      "name": "🔗 Fusion Résultats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 300]
+    }
+  ],
+  "connections": {
+    "🎯 Webhook Entrée": {"main": [[{"node": "🔍 Parser Entrée", "type": "main", "index": 0}]]},
+    "🔍 Parser Entrée": {"main": [[{"node": "🔀 Routage Tâche", "type": "main", "index": 0}]]},
+    "🔀 Routage Tâche": {
+      "main": [
+        [{"node": "🎙️ Préparer IVR", "type": "main", "index": 0}],
+        [{"node": "🧠 NLP Analyse (Gemini)", "type": "main", "index": 0}]
+      ]
+    },
+    "🧠 NLP Analyse (Gemini)": {"main": [[{"node": "📊 Parser Réponse NLP", "type": "main", "index": 0}]]},
+    "🎙️ Préparer IVR": {"main": [[{"node": "🔊 Traiter IVR", "type": "main", "index": 0}]]},
+    "📊 Parser Réponse NLP": {"main": [[{"node": "🔗 Fusion Résultats", "type": "main", "index": 0}]]},
+    "🔊 Traiter IVR": {"main": [[{"node": "🔗 Fusion Résultats", "type": "main", "index": 0}]]},
+    "🔀 Route Traduction": {
+      "main": [
+        [{"node": "🌍 Traduction Gemini", "type": "main", "index": 0}],
+        [{"node": "🔗 Fusion Résultats", "type": "main", "index": 0}]
+      ]
+    },
+    "🌍 Traduction Gemini": {"main": [[{"node": "✅ Parser Traduction", "type": "main", "index": 0}]]},
+    "✅ Parser Traduction": {"main": [[{"node": "🔗 Fusion Résultats", "type": "main", "index": 0}]]}
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "safinum-lingua-kernel-forge"
+  },
+  "tags": ["safinum", "lingua", "audio", "nlp", "cameroun"],
+  "_comment": "Importer ce workflow dans n8n.kernelforge.codes via Menu > Workflows > Import from file. Le Webhook sera actif sur POST https://n8n.kernelforge.codes/assistant. Ajouter GEMINI_API_KEY dans les credentials n8n (Google Gemini) avant activation."
+}

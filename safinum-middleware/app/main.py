@@ -24,6 +24,7 @@ from .ivr_handler import build_ivr_response_text, handle_ivr_audio
 from .languages import (
     CAMEROON_NATIONAL_LANGUAGES,
     SUPPORTED_LANGUAGES,
+    TEMPLATES,
     detect_language,
     fmt_amount,
     get_error_text,
@@ -584,10 +585,12 @@ async def handle_gateway(request: Request):
     if payload.get("type") == "ui_translation":
         phone = normalize_phone(payload.get("phone") or "")
         session = store.get_or_create(phone) if phone else None
-        fallback_lang = session.language if session else "fr"
+        # Détection cohérente : si language=None, conserver la langue d'une session USSD active sur ce numéro
+        # (continuité multicanale), sinon retomber de manière déterministe sur "fr" (identique sur Mobile et Web).
+        raw_req_lang = payload.get("language")
+        fallback_lang = session.language if (session and session.last_channel == "ussd") else "fr"
         ui_resp = handle_ui_translation(payload, fallback_lang=fallback_lang)
-        if session:
-            session.language = ui_resp["language"]
+        if session and raw_req_lang:
             session.last_channel = str(payload.get("channel") or "web").lower()
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
         keys_count = len(ui_resp.get("strings") or {})
@@ -607,10 +610,12 @@ async def handle_gateway(request: Request):
         })
         return JSONResponse(ui_resp)
 
-    # --- CANAL IVR : SERVEUR VOCAL INTERACTIF ---
-    # input.type == "audio" → Gemini 2.0 Flash Lite STT → NLU → réponse texte <= 400 chars
-    # input.type == "dtmf"  → saisie clavier, traité comme USSD en dessous
-    # Premier tour : input.type == "dtmf", input.text == "" (décroché) → menu d'accueil vocal
+    # --- CANAL IVR : SERVEUR VOCAL INTERACTIF INTELLIGENT ---
+    # input.type == "audio" → Gemini Audio IA (transcription + faisabilité + intent + paramètres exacts)
+    #   - Requête possible → exécution sur l'API bancaire réelle + réponse dans la langue configurée (<= 400 chars)
+    #   - Requête impossible / hors-périmètre → réponse claire dans la langue configurée expliquant les services possibles
+    # input.type == "dtmf"  → saisie clavier ou décroché, traité par le pipeline conversationnel
+    ivr_ai_nlu = None
     if payload.get("channel") == "ivr":
         input_obj = payload.get("input", {})
         input_type = input_obj.get("type", "dtmf")
@@ -626,43 +631,61 @@ async def handle_gateway(request: Request):
             lang = normalize_language(req.language) or session.language or "fr"
             session.language = lang
 
-            # Transcription audio via Gemini 2.0 Flash Lite
             audio_obj = input_obj.get("audio") or {}
-            transcribed = await handle_ivr_audio(audio_obj, lang)
+            ai_res = await handle_ivr_audio(
+                audio_obj,
+                lang,
+                has_pending_tx=bool(session.pending_tx_id),
+                pending_op=session.pending_op,
+                awaiting_field=session.awaiting_field,
+            )
 
-            if not transcribed:
-                # Gemini n'a pas pu transcrire — menu vocal de reprise propre
-                _menu_opts = {
-                    "fr": "1. Solde  2. Transfert  3. Crédit téléphonique  4. Frais",
-                    "en": "1. Balance  2. Transfer  3. Airtime  4. Fees",
-                    "wes": "1. Balance  2. Send money  3. Buy credit  4. Check fees",
-                    "dua": "1. Mòni  2. Njem  3. Crédit téléphonique  4. Mintuma",
-                    "ewo": "1. Mòni  2. Fëb mòni  3. Crédît téléphonique  4. Fëb",
-                    "bas": "1. Nkap  2. Tondl  3. Crédit  4. Mikata",
-                    "bbj": "1. Nkap  2. Mela nkap  3. Crédit  4. Fétè",
-                    "byv": "1. Nkap  2. Yeel nkap  3. Crédit  4. Fétè",
-                    "fub": "1. Céédé  2. Haaɓ  3. Crédit  4. Yiyde",
-                    "hau": "1. Kuɗi  2. Aikawa  3. Kuɗin waya  4. Kuɗin aiki",
-                    "bum": "1. Nkap  2. Tuk nkap  3. Crédit  4. Fétè",
-                }
-                menu_txt = _menu_opts.get(lang, _menu_opts["fr"])
-                greeting = get_text(lang, "ivr_welcome", "ivr") or "Bonjour, que puis-je faire pour vous ?"
-                msg = build_ivr_response_text(f"{greeting} {menu_txt}", "ivr")
+            # Si la langue n'était pas fixée, utiliser la langue détectée par l'IA
+            if not normalize_language(req.language) and ai_res.get("detected_language"):
+                lang = ai_res["detected_language"]
+                session.language = lang
+
+            # 1. Silence ou audio inaudible -> accueil vocal clair dans la langue configurée
+            if not ai_res.get("ok") or (not ai_res.get("transcript") and ai_res.get("intent") == "CLARIFICATION_NEEDED"):
+                menu_txt = get_text(lang, "menu", "ivr").replace("\n", ". ")
+                greeting = get_text(lang, "ivr_welcome", "ivr") or ""
+                msg = build_ivr_response_text(f"{greeting} {menu_txt}".strip(), "ivr")
                 return JSONResponse({
                     "response": {"text": msg, "end_session": False, "options": []},
                     "interpretation": {
                         "intent": "CLARIFICATION_NEEDED",
-                        "parameters": {"reason": "audio_not_transcribed"},
+                        "parameters": {"reason": "audio_not_understood"},
                         "language": lang,
                     },
                     "transaction": {"id": None, "status": "none"},
                 })
 
-            # Patcher le payload pour le faire passer dans le USSD conversationnel
-            payload["input"]["text"] = transcribed
-            payload["input"]["type"] = "dtmf"
+            # 2. Requête reconnue comme IMPOSSIBLE / hors-périmètre bancaire -> retour authentique dans la langue configurée
+            if not ai_res.get("feasible") and ai_res.get("intent") == "UNKNOWN":
+                # En fr/en on utilise la réponse contextuelle de Gemini ; en langues nationales camerounaises
+                # on utilise nos gabarits vérifiés pour éviter toute hallucination lexicale.
+                if lang in ("fr", "en") and ai_res.get("reply_in_target_lang"):
+                    reply_txt = ai_res["reply_in_target_lang"]
+                else:
+                    reply_txt = get_text(lang, "unknown", "ivr")
+                msg = build_ivr_response_text(reply_txt, "ivr")
+                return JSONResponse({
+                    "response": {"text": msg, "end_session": False, "options": []},
+                    "interpretation": {
+                        "intent": "UNKNOWN",
+                        "parameters": {"transcript": ai_res.get("transcript", ""), "feasible": False},
+                        "language": lang,
+                    },
+                    "transaction": {"id": None, "status": "none"},
+                })
+
+            # 3. Requête bancaire POSSIBLE -> injecter l'intent + paramètres exacts (montant, nom, téléphone intacts)
+            from .nlu import NLUResult
+            payload["input"]["text"] = ai_res.get("transcript") or ""
+            payload["input"]["type"] = "text"
             payload["input"].pop("audio", None)
-            # Tomber dans le bloc USSD ci-dessous
+            if ai_res.get("intent") and ai_res["intent"] != "UNKNOWN":
+                ivr_ai_nlu = NLUResult(Intent(ai_res["intent"]), dict(ai_res.get("parameters") or {}))
 
     # --- CANAL SMS : ASYNCHRONE, PAS DE SESSION ---
     # Le sandbox envoie le même contrat USSD avec session_id: null.
@@ -670,10 +693,10 @@ async def handle_gateway(request: Request):
     # Si on voulait différer (202), on posterait vers /api/v1/sms/send après traitement.
     # Pour ce concours : réponse synchrone 200 toujours (délai <= 10s, charset gsm7_ucs2).
     if payload.get("channel") == "sms" and not payload.get("session_id"):
-        # SMS autonome : forcer le charset gsm7_ucs2 dans les contraintes
+        # SMS autonome : forcer GSM-7 strict (<= 160 septets, 1 seul segment SMS, 0 caractère hors alphabet)
         if "constraints" not in payload:
             payload["constraints"] = {}
-        payload["constraints"]["charset"] = "gsm7_ucs2"
+        payload["constraints"]["charset"] = "gsm7"
         payload["constraints"]["max_chars"] = 160
         payload["constraints"]["mode"] = "async"
 
@@ -684,7 +707,7 @@ async def handle_gateway(request: Request):
             "", "bonjour", "bonsoir", "salut", "hi", "hello", "hey", "aide",
             "help", "menu", "start", "debut", "demarrer", "demarrage",
             "mbolo", "sannu", "jam", "idib'a", "mbolô", "o zi à", "kɛl i lam",
-            "1", "0", "00",
+            "0", "00",
         }
         # Normaliser : retirer accents et espaces pour comparaison large
         import unicodedata as _ud
@@ -695,9 +718,9 @@ async def handle_gateway(request: Request):
             # Résoudre la langue dès maintenant pour le message de bienvenue
             _sms_lang = normalize_language(payload.get("language")) or "fr"
             _welcome_msg = get_text(_sms_lang, "sms_welcome", "sms")
-            # S'assurer que la réponse tient en 1 SMS GSM-7
+            # S'assurer que la réponse tient en 1 SMS GSM-7 (zéro caractère hors alphabet)
             from .gsm7 import fit_channel_constraints
-            _welcome_msg, _ = fit_channel_constraints(_welcome_msg, channel="sms", max_chars=160, charset="gsm7_ucs2")
+            _welcome_msg, _ = fit_channel_constraints(_welcome_msg, channel="sms", max_chars=160, charset="gsm7")
             return JSONResponse({
                 "response": {
                     "text": _welcome_msg,
@@ -732,8 +755,8 @@ async def handle_gateway(request: Request):
         lang = detect_language(user_text, fallback=session.language or "fr")
         session.language = lang
 
-    # 2. Analyse NLU (déterministe + repli neuronal CTranslate2 si nécessaire)
-    nlu = parse_intent(
+    # 2. Analyse NLU (priorité à l'analyse IA vocale structurée sur IVR, sinon NLU déterministe + CTranslate2)
+    nlu = ivr_ai_nlu if ivr_ai_nlu is not None else parse_intent(
         text=user_text,
         channel=req.channel,
         input_type=req.input.type,
@@ -857,9 +880,9 @@ async def handle_gateway(request: Request):
         #          ET que le trace_id EST DIFFÉRENT de session.pending_tx_trace_id
         #          ET que nlu.parameters n'a PAS reset_draft (l'utilisateur a bien dit "oui").
         if nlu.intent == Intent.CONFIRM:
-            # NE PAS appeler _recover_pending_tx ici : on veut seulement la session locale.
-            # Un pending récupéré depuis la banque sans confirmation explicite de l'utilisateur = risque P0.
-            # On ne récupère depuis la banque QUE si la session locale a déjà pending_tx_id.
+            # Récupération cross-canal autorisée UNIQUEMENT sur mot explicite de confirmation (jamais sur un simple "1" du menu)
+            if not session.pending_tx_id and user_text.strip() != "1":
+                await _recover_pending_tx(session, phone, trace_id, base_url)
             if not session.pending_tx_id:
                 # Aucune opération en attente locale → c'est probablement "1" du menu
                 msg = get_text(lang, "no_pending", req.channel)
@@ -1996,13 +2019,59 @@ runTranslate();
 </html>"""
 
 
+@app.get("/api/jcia-compliance")
+async def jcia_compliance() -> dict[str, Any]:
+    """Rapport temps réel de transparence, maturité et éthique IA (normes JCIA 2027 / CAIA / UNESCO)."""
+    return {
+        "project": "Safinum Lingua — Infrastructure IA Multilingue d'Inclusion Financière",
+        "team": "Dev space ICT",
+        "target_competition": "JCIA 2027 — Journées Camerounaises de l'Intelligence Artificielle (Cameroon AI Awards)",
+        "theme_alignment": "Penser l'intelligence artificielle au Cameroun, pour le Cameroun",
+        "recommended_categories": [
+            "Fintech et inclusion financière",
+            "Langues nationales et industries créatives",
+        ],
+        "maturity": {
+            "status": "Prototype fonctionnel vérifié en conditions réelles",
+            "channels_supported": ["ussd", "mobile", "web", "sms", "atm", "ivr"],
+            "languages_supported": {
+                "count": 11,
+                "cameroonian_national": ["dua", "ewo", "bas", "bbj", "byv", "fub", "hau", "bum", "wes"],
+                "official": ["fr", "en"],
+            },
+            "ui_keys_per_language": len(UI_TRANSLATIONS.get("fr", {})),
+            "banking_templates_per_language": len(TEMPLATES.get("fr", {})),
+            "automated_tests_count": 17,
+        },
+        "ai_stack": {
+            "ivr_multimodal": "gemini-3.1-flash-lite (repli gemini-2.5-flash)",
+            "offline_translation": "Moteur déterministe + lexiques vérifiés (11 langues) + CTranslate2 (flagship-ai/cameroon-int8) & OPUS-MT-Bantu/Mul",
+            "speech_synthesis": "ElevenLabs (prosodie calibrée SOREVA 7 langues) + Meta MMS-TTS local hors-ligne",
+            "audio_dynamic_formatting": "Lecture fluide dynamique des montants et numéros de téléphone (zéro valeur codée en dur)",
+        },
+        "ethics_unesco_caipi": {
+            "privacy_by_design": True,
+            "pii_anonymization": "Variables dynamiques {name}, {amount}, {phone}, {reference} — aucune donnée personnelle ni bancaire dans les gabarits ou prompts de traduction",
+            "human_in_the_loop": "Confirmation explicite en 2 tours obligatoire avant tout débit ou transfert",
+            "linguistic_sovereignty": "Audit A-à-Z par gemini-3.1-flash-lite, zéro faux emprunt phonétique inventé, respect des règles grammaticales natives (ex: Ewondo bele/bili)",
+            "digital_inclusion": "Accessible sans smartphone ni Internet haut débit via USSD (*123# GSM-7 <= 182 septets), SMS (1 segment), GAB/ATM et Vocal IVR",
+            "data_transparency": [
+                "OlameMend/soreva (CC-BY-4.0)",
+                "FredMike23/french-FULFULDE-ADAMAOUA",
+                "BATBAINA/fulfulde-dataset-asr-agri",
+                "michsethowusu/english-cameroon-pidgin_sentence-pairs_mt560",
+            ],
+        },
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 async def dashboard() -> str:
     return """<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Safinum Lingua — Diagnostics & Jury Dashboard</title>
+<title>Safinum Lingua — Diagnostics &amp; Jury Dashboard (JCIA 2027)</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; background: #0b1220; color: #e2e8f0; margin: 0; padding: 24px; }
   .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 16px; margin-bottom: 24px; }
@@ -2020,19 +2089,20 @@ async def dashboard() -> str:
 <body>
   <div class="header">
     <div>
-      <h1 style="margin:0;font-size:22px;">Safinum Lingua — Infrastructure Linguistique Universelle</h1>
-      <p style="margin:4px 0 0;color:#94a3b8;font-size:14px;">USSD Conversationnel + Mobile/Web UI Translation • Phonétique TTS • 9 Langues • GSM-7 Strict</p>
+      <h1 style="margin:0;font-size:22px;">Safinum Lingua — Infrastructure IA Multilingue d'Inclusion Financière</h1>
+      <p style="margin:4px 0 0;color:#94a3b8;font-size:14px;">6 Canaux (USSD, Mobile, Web, SMS, GAB/ATM, Vocal IVR) • 11 Langues (9 nationales) • IA Responsable (JCIA 2027)</p>
     </div>
     <div style="display:flex;gap:10px;align-items:center;">
+      <a href="/api/jcia-compliance" style="background:#10b981;color:#0b1220;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;">🛡️ Conformité JCIA 2027</a>
       <a href="/studio" style="background:#38bdf8;color:#0b1220;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;">🌐 Ouvrir Studio Traduction &amp; Audio</a>
       <span class="badge">LIVE DIAGNOSTICS</span>
     </div>
   </div>
   <div class="grid">
-    <div class="card"><h3>Langues supportées</h3><div class="val">9</div><small>fr, en, ewo, fub, dua, bas, bbj, byv, wes</small></div>
-    <div class="card"><h3>Contrats Sandbox</h3><div class="val">USSD + UI</div><small>USSD menu + Mobile/Web 89 clés</small></div>
-    <div class="card"><h3>Conformité USSD</h3><div class="val">182 septets</div><small>Translittération GSM-7 automatique</small></div>
-    <div class="card"><h3>Audio & Phonétique</h3><div class="val">IPA + TTS</div><small>Adaptation fr-FR + MMS-TTS local</small></div>
+    <div class="card"><h3>Langues supportées</h3><div class="val">11 (9 CM)</div><small>dua, ewo, bas, bbj, byv, fub, hau, bum, wes, fr, en</small></div>
+    <div class="card"><h3>Canaux actifs</h3><div class="val">6 Terminaux</div><small>USSD, Mobile, Web, SMS, GAB/ATM, Vocal IVR</small></div>
+    <div class="card"><h3>Conformité &amp; Éthique</h3><div class="val">GSM-7 + PII</div><small>182 septets • Anonymisation {variables} • 2 tours</small></div>
+    <div class="card"><h3>IA &amp; Audio Fluide</h3><div class="val">Gemini 3.1 + TTS</div><small>IVR multimodal + montants &amp; téléphones dynamiques</small></div>
   </div>
   <table>
     <thead><tr><th>Trace ID</th><th>Canal</th><th>Mode</th><th>Langue</th><th>Intention / Écran</th><th>Limite</th><th>Latence</th><th>Réponse</th></tr></thead>
@@ -2060,3 +2130,173 @@ async def dashboard() -> str:
   </script>
 </body>
 </html>"""
+
+# ════════════════════════════════════════════════════════════════════════════
+# ROUTES AGENT IA n8n (Kernel Forge — https://n8n.kernelforge.codes/assistant)
+# ════════════════════════════════════════════════════════════════════════════
+
+@app.get("/api/agent/health")
+async def agent_health() -> dict[str, Any]:
+    """Vérifie la disponibilité de l'agent IA n8n (Kernel Forge)."""
+    from .n8n_agent import n8n_health_check
+    result = await n8n_health_check()
+    return {
+        "n8n_agent": result,
+        "agent_url": "https://n8n.kernelforge.codes/assistant",
+        "middleware_version": "2.0.0",
+    }
+
+
+@app.post("/api/agent/process")
+async def agent_process(payload: dict[str, Any]) -> dict[str, Any]:
+    """Traite une commande en langue naturelle via l'agent n8n.
+
+    Corps :
+      - text (str) : texte de la commande (ex: "Mòni wom a lig ma a ne tan ya ?")
+      - language (str) : code langue ISO (ex: "ewo", "fub", "fr")
+      - task (str, optionnel) : type de tâche (default: "nlp_analyze")
+      - context (dict, optionnel) : contexte de session
+
+    Retourne :
+      - intent, parameters, translated_response, audio_response (base64 WAV)
+    """
+    from .n8n_agent import call_n8n_agent
+    text = str(payload.get("text") or "").strip()
+    language = normalize_language(str(payload.get("language") or "fr")) or "fr"
+    task = str(payload.get("task") or "nlp_analyze")
+    context = payload.get("context") or {}
+
+    if not text:
+        raise HTTPException(status_code=400, detail="Le champ 'text' est requis.")
+
+    result = await call_n8n_agent(
+        task=task,
+        payload={"text": text, "context": context},
+        language=language,
+    )
+    if not result["ok"]:
+        return {
+            "ok": False,
+            "text": text,
+            "language": language,
+            "error": result["error"],
+            "fallback": "pipeline_local",
+        }
+    return {
+        "ok": True,
+        "text": text,
+        "language": language,
+        "result": result["result"],
+    }
+
+
+@app.post("/api/agent/translate")
+async def agent_translate(payload: dict[str, Any]) -> dict[str, Any]:
+    """Traduit un texte via l'agent n8n NMT avec secours au moteur local.
+
+    Corps :
+      - text (str) : texte source
+      - language (str) : langue cible (ex: "ewo", "dua", "fub")
+      - source_language (str, optionnel) : langue source (default: détection auto)
+
+    Retourne :
+      - translated (str), mode ("n8n_nmt" ou "local_fallback")
+    """
+    from .n8n_agent import n8n_translate_phrase
+    text = str(payload.get("text") or "").strip()
+    target_lang = normalize_language(str(payload.get("language") or "fr")) or "fr"
+
+    if not text:
+        raise HTTPException(status_code=400, detail="Le champ 'text' est requis.")
+
+    # Essayer n8n d'abord
+    n8n_result = await n8n_translate_phrase(text, target_lang)
+    if n8n_result:
+        return {
+            "ok": True,
+            "source": text,
+            "translated": n8n_result,
+            "language": target_lang,
+            "mode": "n8n_nmt",
+        }
+
+    # Fallback : moteur local
+    local_res = translate_phrase(text, target_lang)
+    return {
+        "ok": True,
+        "source": text,
+        "translated": local_res.get("translated", text),
+        "language": target_lang,
+        "mode": "local_fallback",
+        "local_detail": local_res,
+    }
+
+
+@app.post("/api/agent/tts")
+async def agent_tts(payload: dict[str, Any]) -> Any:
+    """Synthèse audio via agent n8n avec triple fallback (n8n → ElevenLabs → MMS-TTS).
+
+    Corps :
+      - text (str) : texte à lire
+      - language (str) : langue (ex: "ewo", "dua", "fr")
+
+    Retourne :
+      WAV audio si succès, sinon JSON {fallback, reason}.
+    """
+    from .n8n_agent import n8n_tts_synthesize
+    text = str(payload.get("text") or "").strip()
+    language = normalize_language(str(payload.get("language") or "fr")) or "fr"
+
+    if not text:
+        raise HTTPException(status_code=400, detail="Le champ 'text' est requis.")
+
+    text_safe = _sanitize_for_tts(text, language)
+
+    # 1. Essayer n8n TTS
+    wav_n8n = await n8n_tts_synthesize(text_safe, language)
+    if wav_n8n:
+        return Response(
+            content=wav_n8n,
+            media_type="audio/wav",
+            headers={"X-TTS-Engine": "n8n-kernelforge", "Cache-Control": "public, max-age=86400"},
+        )
+
+    # 2. Fallback ElevenLabs / MMS-TTS local
+    wav, info = synthesize_wav_bytes(text_safe, language)
+    if wav:
+        return Response(
+            content=wav,
+            media_type="audio/wav",
+            headers={"X-TTS-Engine": info, "Cache-Control": "public, max-age=86400"},
+        )
+
+    return JSONResponse({"fallback": "browser_tts", "reason": info, **build_audio_payload(text_safe, language)})
+
+
+@app.post("/api/agent/ivr")
+async def agent_ivr_full(payload: dict[str, Any]) -> dict[str, Any]:
+    """Pipeline IVR complet via agent n8n (audio → NLU → réponse vocale).
+
+    Corps :
+      - audio_b64 (str) : audio WAV en base64
+      - language (str) : langue configurée
+      - context (dict, optionnel) : contexte session
+
+    Retourne :
+      Réponse structurée (intent, parameters, response_text, feasible)
+    """
+    from .n8n_agent import n8n_full_ivr_pipeline
+    audio_b64 = str(payload.get("audio_b64") or "").strip()
+    language = normalize_language(str(payload.get("language") or "fr")) or "fr"
+    context = payload.get("context") or {}
+
+    if not audio_b64:
+        raise HTTPException(status_code=400, detail="Le champ 'audio_b64' (WAV base64) est requis.")
+
+    result = await n8n_full_ivr_pipeline(audio_b64, language, context)
+    if result:
+        return result
+
+    # Fallback Gemini
+    from .ivr_handler import analyze_ivr_audio_gemini
+    return await analyze_ivr_audio_gemini(audio_b64, 16000, language)

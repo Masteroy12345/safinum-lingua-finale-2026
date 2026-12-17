@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pitch Deck Vidéo 3 min — Safinum Lingua (CAIA 2027)</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0b1220;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #f8fafc;
+  }
+  .controls {
+    position: fixed;
+    bottom: 16px;
+    right: 20px;
+    z-index: 999;
+    display: flex;
+    gap: 8px;
+    background: rgba(11, 18, 32, 0.85);
+    border: 1px solid #334155;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    align-items: center;
+  }
+  .controls button {
+    background: #059669;
+    color: #fff;
+    border: none;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .controls button.sec { background: #1e293b; color: #e2e8f0; }
+  .slide {
+    width: 1280px;
+    height: 720px;
+    margin: 0 auto 24px;
+    padding: 46px 60px;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #0b1220 0%, #111c33 65%, #0d2822 100%);
+    border: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    page-break-after: always;
+  }
+  .slide.light {
+    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 70%, #ecfdf5 100%);
+    color: #0b1220;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: #34d399;
+  }
+  .slide.light .top-bar { color: #047857; }
+  .pill {
+    background: rgba(5, 150, 105, 0.18);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #34d399;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .slide.light .pill {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #047857;
+  }
+  h1 { font-size: 52px; line-height: 1.08; margin: 10px 0 14px; letter-spacing: -1px; }
+  h2 { font-size: 36px; line-height: 1.15; margin: 4px 0 16px; letter-spacing: -0.5px; }
+  .lead { font-size: 21px; color: #cbd5e1; max-width: 920px; line-height: 1.42; }
+  .slide.light .lead { color: #334155; }
+  .accent { color: #34d399; }
+  .slide.light .accent { color: #059669; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: stretch; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 16px;
+    padding: 20px 22px;
+  }
+  .slide.light .card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+  }
+  .card h3 { margin: 0 0 8px; font-size: 19px; color: #34d399; }
+  .slide.light .card h3 { color: #059669; }
+  .card p, .card li { font-size: 15.5px; line-height: 1.42; margin: 0 0 6px; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .kpi-num { font-size: 42px; font-weight: 800; color: #34d399; line-height: 1; }
+  .slide.light .kpi-num { color: #059669; }
+  .kpi-lbl { font-size: 13.5px; color: #cbd5e1; margin-top: 7px; }
+  .slide.light .kpi-lbl { color: #475569; }
+  .lang-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .lang-tag {
+    background: #0b1220;
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    border: 1px solid #059669;
+  }
+  .logo-pair { display: flex; align-items: center; gap: 20px; }
+  .logo-pair img { height: 82px; width: auto; border-radius: 14px; background: #fff; padding: 6px; }
+  .shot {
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    text-align: center;
+  }
+  .shot img { max-width: 100%; max-height: 300px; object-fit: contain; border-radius: 8px; }
+  .shot .cap { font-size: 12.5px; color: #475569; margin-top: 6px; font-weight: 600; }
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: #94a3b8;
+    border-top: 1px solid rgba(148, 163, 184, 0.2);
+    padding-top: 10px;
+  }
+  .slide.light .foot { color: #64748b; border-top-color: #e2e8f0; }
+  @media print {
+    .controls { display: none !important; }
+    .slide { margin: 0; border: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <button class="sec" onclick="go(-1)">← Préc.</button>
+  <span id="counter">1 / 8</span>
+  <button class="sec" onclick="go(1)">Suiv. →</button>
+  <button onclick="window.print()">🖨️ PDF 16:9</button>
+</div>
+
+<!-- SLIDE 1 : TITRE -->
+<section class="slide">
+  <div class="top-bar">
+    <span>Cameroon AI Awards 2027 • JCIA 2027</span>
+    <span class="pill">0:00 – 0:15 • Accroche</span>
+  </div>
+  <div>
+    <div class="logo-pair" style="margin-bottom:22px;">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/safinum_lingua_logo_1797185167776.jpg" alt="Safinum Lingua">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/logo_dev_space_ict_1797172881369.jpg" alt="Dev space ICT">
+    </div>
+    <h1>Safinum <span class="accent">Lingua</span></h1>
+    <p class="lead">
+      L'infrastructure d'intelligence artificielle qui rend les services financiers accessibles dans <strong>9 langues nationales camerounaises</strong> — avec ou sans smartphone.
+    </p>
+    <p style="margin-top:18px;font-size:17px;color:#fbbf24;font-weight:700;">
+      « Penser l'intelligence artificielle au Cameroun, pour le Cameroun »
+    </p>
+  </div>
+  <div class="foot">
+    <span>Équipe Dev space ICT • Catégorie : IA pour l'Inclusion Financière &amp; la FinTech</span>
+    <span>Slide 1 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 2 : LE PROBLÈME -->
+<section class="slide light">
+  <div class="top-bar">
+    <span>Le Défi sur le Terrain</span>
+    <span class="pill">0:15 – 0:38 • Problème</span>
+  </div>
+  <div>
+    <h2>Pourquoi des millions de Camerounais restent <span class="accent">exclus</span> de la finance numérique ?</h2>
+    <div class="grid-3" style="margin-top:20px;">
+      <div class="card">
+        <h3>1. Barrière linguistique</h3>
+        <p>Les menus téléphone, Mobile Money, Web et guichets automatiques sont presque uniquement en français ou en anglais.</p>
+      </div>
+      <div class="card">
+        <h3>2. Barrière d'équipement</h3>
+        <p>Commerçants, agriculteurs et zones rurales utilisent majoritairement des téléphones basiques sans Internet.</p>
+      </div>
+      <div class="card">
+        <h3>3. Risques &amp; erreurs</h3>
+        <p>Incompréhension des frais, erreurs de montant ou de bénéficiaire, et vulnérabilité face aux arnaques.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Safinum Lingua — Dev space ICT</span>
+    <span>Slide 2 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 3 : LA SOLUTION -->
+<section class="slide">
+  <div class="top-bar">
+    <span>Notre Solution</span>
+    <span class="pill">0:38 – 1:05 • Solution</span>
+  </div>
+  <div>
+    <h2>Une <span class="accent">Passerelle IA Omnicanale</span> prête à intégrer</h2>
+    <p class="lead">Se branche devant toute banque, établissement de microfinance (EMF) ou opérateur Mobile Money sans modifier leur système existant.</p>
+    <div class="grid-4" style="margin-top:18px;">
+      <div class="card"><div class="kpi-num">6</div><div class="kpi-lbl">Canaux : USSD *123#, Mobile, Web, SMS, GAB/ATM, Appel vocal</div></div>
+      <div class="card"><div class="kpi-num">11</div><div class="kpi-lbl">Langues supportées dont 9 langues nationales camerounaises</div></div>
+      <div class="card"><div class="kpi-num">182</div><div class="kpi-lbl">Septets GSM-7 max. sur USSD (1 seul écran, 0 mot coupé)</div></div>
+      <div class="card"><div class="kpi-num">2 112</div><div class="kpi-lbl">Messages &amp; libellés bancaires vérifiés de A à Z</div></div>
+    </div>
+    <div class="lang-tags">
+      <span class="lang-tag">Duálá</span><span class="lang-tag">Ewondo</span><span class="lang-tag">Ɓasaá</span>
+      <span class="lang-tag">Ghɔmálá'</span><span class="lang-tag">Mə̀dûmbà</span><span class="lang-tag">Fulfulde</span>
+      <span class="lang-tag">Haoussa</span><span class="lang-tag">Bulu</span><span class="lang-tag">Pidgin camerounais</span>
+      <span class="lang-tag">Français / English</span>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Continuité multicanale avec identifiant unique de traçabilité (X-Trace-Id)</span>
+    <span>Slide 3 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 4 : ARCHITECTURE IA -->
+<section class="slide light">
+  <div class="top-bar">
+    <span>Innovation IA &amp; Souveraineté</span>
+    <span class="pill">1:05 – 1:35 • Pile IA</span>
+  </div>
+  <div>
+    <h2>Architecture IA <span class="accent">Hybride</span> (Locale Hors-Ligne + Vocale)</h2>
+    <div class="grid-2" style="margin-top:14px;">
+      <div class="card">
+        <h3>3 Piliers Technologiques</h3>
+        <ul>
+          <li><strong>Canaux texte hors-ligne :</strong> moteur de compréhension et de traduction neuronale allégé localement (fonctionnel sans Internet).</li>
+          <li><strong>Serveur Vocal Interactif (IVR) :</strong> <code>Gemini 3.1 Flash Lite</code> (~2,4 s) comprend la voix, vérifie la faisabilité bancaire et répond sans conservation permanente des enregistrements.</li>
+          <li><strong>Audio Fluide Dynamique :</strong> calibré sur le corpus camerounais <strong>SOREVA</strong> (repli synthèse vocale locale Meta MMS-TTS) — lit exactement tout montant FCFA et tout téléphone sans tronquer les zéros.</li>
+        </ul>
+      </div>
+      <div class="shot">
+        <img src="../safinum-middleware/docs/images/safinum_architecture.png" alt="Architecture Safinum Lingua">
+        <div class="cap">Architecture hybride Safinum Lingua (Passerelle API + IA locale + Gemini 3.1 + Audio)</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Résilient même avec connectivité limitée (CTranslate2, OPUS-MT et lexiques locaux)</span>
+    <span>Slide 4 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 5 : DÉMO LIVE -->
+<section class="slide">
+  <div class="top-bar">
+    <span>Maturité — Solution Opérationnelle</span>
+    <span class="pill">1:35 – 2:05 • Démo Live</span>
+  </div>
+  <div>
+    <h2>Testé de bout en bout sur <span class="accent">6 canaux</span> (bac à sable bancaire)</h2>
+    <div class="grid-2" style="margin-top:14px;">
+      <div class="shot">
+        <img src="../safinum-middleware/docs/images/safinum_multicanal.png" alt="Interopérabilité multicanal">
+        <div class="cap">USSD (*123#), Mobile, Web, SMS, GAB/ATM &amp; Serveur Vocal synchronisés</div>
+      </div>
+      <div class="card">
+        <h3>Ce que montre la démonstration</h3>
+        <ul>
+          <li><strong>Téléphone basique (USSD) :</strong> solde &amp; transfert 2 tours en Ewondo / Fulfulde (≤ 182 septets GSM-7).</li>
+          <li><strong>Mobile, Web &amp; GAB :</strong> 152 clés d'interface (dont 47 clés officielles GAB/ATM ≤ 18 car., coupures 5 000 FCFA, 0 mot tronqué).</li>
+          <li><strong>Appel vocal (IVR) :</strong> réponse mesurée à ~2,4 s (&lt; 3 s) + rejet sûr des requêtes hors périmètre.</li>
+          <li><strong>Fiabilité :</strong> 17 / 17 contrôles qualité automatisés passés.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Démonstration enregistrée sur environnement bancaire de test — 6 canaux synchronisés</span>
+    <span>Slide 5 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 6 : ÉTHIQUE UNESCO -->
+<section class="slide light">
+  <div class="top-bar">
+    <span>Éthique &amp; IA Responsable (UNESCO / CAIPI)</span>
+    <span class="pill">2:05 – 2:28 • 15 % Jury</span>
+  </div>
+  <div>
+    <h2>Confiance bancaire &amp; <span class="accent">Souveraineté linguistique</span></h2>
+    <div class="grid-2" style="margin-top:16px;">
+      <div class="card">
+        <h3>🔒 Protection des Données &amp; Contrôle Humain</h3>
+        <ul>
+          <li><strong>Anonymisation stricte :</strong> variables <code>{name}</code>, <code>{amount}</code>, <code>{phone}</code> — zéro donnée personnelle conservée dans les traducteurs.</li>
+          <li><strong>Confirmation 2 tours :</strong> aucun débit sans validation humaine explicite des frais et du bénéficiaire.</li>
+          <li><strong>Transparence temps réel :</strong> lien public de vérification <code>GET /api/jcia-compliance</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>🌍 Respect Culturel &amp; Données Ouvertes</h3>
+        <ul>
+          <li><strong>Zéro mot inventé :</strong> garde-fou automatisé préservant l'authenticité des langues camerounaises.</li>
+          <li><strong>Rigueur grammaticale :</strong> retours de locuteurs natifs intégrés (ex. Ewondo <code>bele</code> / <code>bili</code>).</li>
+          <li><strong>Corpus ouverts sourcés :</strong> SOREVA (licence libre CC-BY-4.0), Fulfulde Adamaoua, Pidgin MT560.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Aligné sur la Recommandation de l'UNESCO sur l'éthique de l'IA</span>
+    <span>Slide 6 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 7 : IMPACT & ROADMAP -->
+<section class="slide">
+  <div class="top-bar">
+    <span>Modèle Économique &amp; Feuille de Route 2027</span>
+    <span class="pill">2:28 – 2:42 • Déploiement</span>
+  </div>
+  <div>
+    <h2>Un modèle <span class="accent">B2B2C</span> déployable à grande échelle</h2>
+    <div class="grid-3" style="margin-top:20px;">
+      <div class="card">
+        <h3>🏦 Clients Institutionnels</h3>
+        <p>Banques, Établissements de Microfinance (EMF), opérateurs Mobile Money et services publics numériques (e-Gov) — gratuit pour les citoyens.</p>
+      </div>
+      <div class="card">
+        <h3>📈 Abonnement Logiciel (SaaS)</h3>
+        <p>Licence API + facturation à la session USSD/Vocal/Mobile, sans modifier le système informatique existant.</p>
+      </div>
+      <div class="card">
+        <h3>🚀 Objectifs 2027</h3>
+        <p>Pilote terrain avec 1 EMF camerounais, extension à 15 langues nationales et kit de développement libre (SDK open-source).</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <span>Safinum Lingua — Inclusion économique, sociale et culturelle</span>
+    <span>Slide 7 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 8 : CONCLUSION -->
+<section class="slide light">
+  <div class="top-bar">
+    <span>Équipe Dev space ICT</span>
+    <span class="pill">2:42 – 2:55 • Conclusion</span>
+  </div>
+  <div style="text-align:center;margin:auto 0;">
+    <div class="logo-pair" style="justify-content:center;margin-bottom:22px;">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/safinum_lingua_logo_1797185167776.jpg" alt="Safinum Lingua" style="height:100px;">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/logo_dev_space_ict_1797172881369.jpg" alt="Dev space ICT" style="height:100px;">
+    </div>
+    <h1 style="font-size:46px;">Merci au jury des <span class="accent">CAIA 2027</span> !</h1>
+    <p class="lead" style="margin:0 auto;">
+      <strong>Safinum Lingua</strong> — Pensé au Cameroun, pour le Cameroun, jusqu'à l'<strong>AI for Good Global Summit (UIT, Genève)</strong>.
+    </p>
+    <p style="margin-top:22px;font-size:15.5px;color:#334155;">
+      Contact : <strong>ravelnghomsi@gmail.com</strong> &nbsp;•&nbsp; GitHub : <strong>github.com/Masteroy12345/safinum-lingua-finale-2026</strong>
+    </p>
+  </div>
+  <div class="foot">
+    <span>Équipe Dev space ICT — JCIA 2027 • Hilton Hôtel Yaoundé</span>
+    <span>Slide 8 / 8</span>
+  </div>
+</section>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let cur = 0;
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides[cur].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + slides.length;
+  }
+  function go(d) { show(cur + d); }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  });
+</script>
+</body>
+</html>

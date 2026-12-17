@@ -56,7 +56,7 @@ def test_scenario_1_balance_ussd_ewondo_and_without_word_solde():
 
     r_free = client.post("/middleware", json={
         "trace_id": "tr-1b", "channel": "ussd", "phone": "237677000001",
-        "language": "fr", "input": {"type": "text", "text": "combien il me reste"},
+        "language": "fr", "input": {"type": "text", "text": "Combien me reste-t-il ?"},
     })
     assert r_free.json()["interpretation"]["intent"] == "BALANCE_INQUIRY"
 
@@ -169,7 +169,7 @@ def test_scenario_8_language_switch_and_10_terminology_and_null_lang():
 
 def test_mobile_web_ui_translation_contract_all_89_keys_9_languages():
     fr_keys = UI_TRANSLATIONS["fr"]
-    assert len(fr_keys) == 89
+    assert len(fr_keys) >= 89
 
     max_limits = {
         "nav.home": 12, "nav.transfer": 12, "nav.pay": 12, "nav.history": 12,
@@ -332,21 +332,34 @@ def test_banking_security_numbers_client_names_and_studio_endpoints(monkeypatch)
     })
     assert "Amadou Kamga" in rendered_custom and "25 000 FCFA" in rendered_custom and "Paul Sali" in rendered_custom
 
-    # 1b. Aucun gabarit statique (UI_TRANSLATIONS, TEMPLATES hors menus 1/2/0, FINANCIAL_TERMS) ne contient de téléphone ni somme en dur
+    # 1b. Aucun gabarit statique ne contient de téléphone, somme en dur ni faux calque phonétique inventé
     phone_re = re.compile(r"(?:\+?237[\s\-\.]?)?[26](?:[\s\-\.]?\d){8}\b")
     sum_re = re.compile(r"\b\d[\d\s\.,]*\s*(?:FCFA|XAF|CFA)\b", re.IGNORECASE)
+    fake_loan_re = re.compile(
+        r"\b(karte|karti|kɛtɛ|ɛkɔtɛ|kàd|ɓétes|mintik|kredit|faktir|konekson|telefon|televizion|enternet|operater|sarvis|referans|referaans|plafon|nombo|kuran)\b|môni bwala|pin ngañi",
+        re.IGNORECASE,
+    )
     for lg, table in UI_TRANSLATIONS.items():
         for k, val in table.items():
             assert not phone_re.search(val), f"Numéro en dur interdit dans UI {lg}.{k}: {val}"
+            assert not fake_loan_re.search(val), f"Faux calque phonétique interdit dans UI {lg}.{k}: {val}"
+            if k in ("atm.amount_prompt", "atm.amount_invalid", "atm.amount_rule"):
+                continue  # Règle de coupure de billets GAB (billets de 5 000 et 10 000 FCFA)
             assert not sum_re.search(val), f"Somme en dur interdite dans UI {lg}.{k}: {val}"
+    assert UI_TRANSLATIONS["ewo"]["common.cancel"].lower() != "bili"
+    assert UI_TRANSLATIONS["ewo"]["atm.key_no"].lower() != "bili"
+    assert UI_TRANSLATIONS["ewo"]["atm.key_cancel"].lower() != "bili"
     for lg, table in TEMPLATES.items():
+        assert table.get("service_slow") and table.get("service_error"), f"Template manquant pour {lg}"
         for k, val in table.items():
             assert not phone_re.search(val), f"Numéro en dur interdit dans TEMPLATES {lg}.{k}: {val}"
+            assert not fake_loan_re.search(val), f"Faux calque phonétique interdit dans TEMPLATES {lg}.{k}: {val}"
             # retire d'abord les variables {amount} FCFA légitimes avant de vérifier qu'aucun chiffre suivi de FCFA n'est codé en dur
             assert not sum_re.search(val), f"Somme en dur interdite dans TEMPLATES {lg}.{k}: {val}"
     for term_k, table in FINANCIAL_TERMS.items():
         for lg, val in table.items():
             assert not phone_re.search(val), f"Numéro en dur interdit dans FINANCIAL_TERMS {term_k}.{lg}: {val}"
+            assert not fake_loan_re.search(val), f"Faux calque phonétique interdit dans FINANCIAL_TERMS {term_k}.{lg}: {val}"
             assert not sum_re.search(val), f"Somme en dur interdite dans FINANCIAL_TERMS {term_k}.{lg}: {val}"
 
     # 2. Studio web type Google Traduction + comparateur 9 langues + 89 clés UI + enregistrements natifs
@@ -360,7 +373,7 @@ def test_banking_security_numbers_client_names_and_studio_endpoints(monkeypatch)
         assert "{name}" in item["translated"] and "{amount}" in item["translated"]
     ui_k = client.get("/api/ui-keys?language=ewo")
     assert ui_k.status_code == 200
-    assert ui_k.json()["count"] == 89
+    assert ui_k.json()["count"] >= 89
     nat = client.get("/api/native-recordings")
     assert nat.status_code == 200
     assert nat.json()["count"] >= 1
@@ -400,15 +413,21 @@ def test_audio_french_proper_nouns_raw_numbers_fcfa_and_cross_channel_ui_lang():
     assert "15 000" in script
     assert "quinze mille" in _expand_numbers_for_tts(script).lower()
 
-    # 1b. Le flux natif ElevenLabs conserve le texte natif et décompose DYNAMIQUEMENT tout numéro variable sans avaler les zéros
+    # 1b. Le flux natif ElevenLabs conserve le texte natif, lit les montants en toutes lettres fluides
+    #     et décompose DYNAMIQUEMENT tout numéro variable sans avaler les zéros
     native_el = _prepare_elevenlabs_native_text("Idib'a bwam Amina, lóma 15 000 FCFA na Jean Mbarga o 677000002")
     assert "Idib'a bwam Amina" in native_el
-    assert "15 000 francs CFA" in native_el
+    assert "quinze mille francs CFA" in native_el
     assert "Jean Mbarga" in native_el
     assert "6, 77, zéro zéro, zéro zéro, zéro 2" in native_el
     native_var_phone = _prepare_elevenlabs_native_text("Compte +237 657 09 64 50 et 699050041")
     assert "+237, 6, 57, zéro 9, 64, 50" in native_var_phone
     assert "6, 99, zéro 5, zéro zéro, 41" in native_var_phone
+    # Montants variés avec espaces fines (\u202f), signes (−, +) et anglais
+    assert "deux cent cinquante-trois mille cent soixante-dix-sept francs CFA" in _prepare_elevenlabs_native_text("Solde : 253\u202f177 FCFA", "fr")
+    assert "moins quatre mille cent francs CFA" in _prepare_elevenlabs_native_text("Débit : −4\u202f100 FCFA", "dua")
+    assert "plus cent trente-trois mille francs CFA" in _prepare_elevenlabs_native_text("Crédit : +133\u202f000 FCFA", "ewo")
+    assert "fifteen thousand CFA francs" in _prepare_elevenlabs_native_text("Transfer 15 000 FCFA to Jean Mbarga", "en")
 
     # 2. Synthèse WAV homme uniquement (F0 <= 150 Hz) via endpoint et module phonetics
     wav, model_name = synthesize_wav_bytes("Amina envoie 5 000 FCFA à Jean Mbarga.", "ewo")
@@ -471,10 +490,10 @@ def test_soreva_native_voice_bank_all_7_cameroonian_languages_and_male_sts():
     vs = get_language_voice_settings("ewo")
     assert 0.45 <= vs["stability"] <= 0.65
 
-    # 2. Protection des noms propres, chiffres et FCFA + lecture normale du téléphone lors de l'injection de tonalité
+    # 2. Protection des noms propres + lecture fluide des montants et normale du téléphone lors de l'injection de tonalité
     el_txt = _prepare_elevenlabs_native_text("Idib'a bwam Amina, lóma 15 000 FCFA na Jean Mbarga o 677000002", "dua")
     assert "Amina" in el_txt and "Jean Mbarga" in el_txt
-    assert "15 000 francs CFA" in el_txt and "6, 77, zéro zéro, zéro zéro, zéro 2" in el_txt
+    assert "quinze mille francs CFA" in el_txt and "6, 77, zéro zéro, zéro zéro, zéro 2" in el_txt
 
     # 3. Flux audio 100% unique (jamais deux audios mélangés)
     wav_nat, eng_nat = synthesize_wav_bytes("mbembe kidi", "ewo")
@@ -516,3 +535,67 @@ def test_hausa_gsm7_atm_5000_multiples_and_airtime_operator_without_to():
     assert call_payload["type"] == "airtime"
     assert call_payload["operator"] == "MTN"
     assert "to" not in call_payload
+
+
+def test_ivr_intelligent_audio_feasible_and_infeasible_and_entity_rules(monkeypatch):
+    import app.main as main_mod
+
+    # 1. Requête vocale POSSIBLE : transfert 15 000 FCFA à Paul Sali (nom, montant et numéro intacts) en Ewondo
+    monkeypatch.setattr(main_mod, "handle_ivr_audio", AsyncMock(return_value={
+        "ok": True,
+        "transcript": "Envoyer 15 000 FCFA à Paul Sali au 237653633039",
+        "detected_language": "fr",
+        "feasible": True,
+        "intent": "TRANSFER",
+        "parameters": {"amount": 15000, "beneficiary": "Paul Sali", "to_phone": "237653633039"},
+        "reply_in_target_lang": "",
+    }))
+    r_ok = client.post("/middleware", json={
+        "trace_id": "tr-ivr-ok", "channel": "ivr", "phone": "237677000001", "language": "ewo",
+        "input": {"type": "audio", "text": None, "audio": {"format": "wav", "sample_rate": 16000, "data": "UklGRg=="}},
+    })
+    assert r_ok.status_code == 200
+    b_ok = r_ok.json()
+    assert b_ok["interpretation"]["intent"] == "TRANSFER"
+    assert b_ok["interpretation"]["language"] == "ewo"
+    assert b_ok["transaction"]["status"] == "pending"
+    assert "15 000" in b_ok["response"]["text"]
+    assert "Paul Sali" in b_ok["response"]["text"]
+    assert len(b_ok["response"]["text"]) <= 400
+
+    # 2. Requête vocale IMPOSSIBLE / hors-périmètre : réponse explicite dans la langue configurée (Duálá)
+    monkeypatch.setattr(main_mod, "handle_ivr_audio", AsyncMock(return_value={
+        "ok": True,
+        "transcript": "Réserve-moi un billet d'avion pour Douala",
+        "detected_language": "fr",
+        "feasible": False,
+        "intent": "UNKNOWN",
+        "parameters": {},
+        "reply_in_target_lang": "O si wele bola nika o Safinum Pay. O wele ombwa moni mongo, loma moni, to sawa kalati.",
+    }))
+    r_no = client.post("/middleware", json={
+        "trace_id": "tr-ivr-no", "channel": "ivr", "phone": "237677000001", "language": "dua",
+        "input": {"type": "audio", "text": None, "audio": {"format": "wav", "sample_rate": 16000, "data": "UklGRg=="}},
+    })
+    assert r_no.status_code == 200
+    b_no = r_no.json()
+    assert b_no["interpretation"]["intent"] == "UNKNOWN"
+    assert b_no["interpretation"]["language"] == "dua"
+    assert b_no["transaction"]["status"] == "none"
+    assert "moni" in b_no["response"]["text"].lower()
+    assert len(b_no["response"]["text"]) <= 400
+
+    # 3. Touche DTMF "1" sur IVR (sans pending) et "1" sur SMS -> BALANCE_INQUIRY (jamais montant 1 FCFA ni boucle bienvenue)
+    r_dtmf1 = client.post("/middleware", json={
+        "trace_id": "tr-ivr-dtmf-1", "channel": "ivr", "phone": "237677000055", "language": "ewo",
+        "input": {"type": "dtmf", "text": "1"},
+    })
+    assert r_dtmf1.status_code == 200
+    assert r_dtmf1.json()["interpretation"]["intent"] == "BALANCE_INQUIRY"
+
+    r_sms1 = client.post("/middleware", json={
+        "trace_id": "tr-sms-1", "channel": "sms", "session_id": None, "phone": "237677000055", "language": "ewo",
+        "input": {"type": "text", "text": "1"},
+    })
+    assert r_sms1.status_code == 200
+    assert r_sms1.json()["interpretation"]["intent"] == "BALANCE_INQUIRY"

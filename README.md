@@ -1,25 +1,33 @@
-# Safinum Lingua — Infrastructure Linguistique Universelle (Équipe Dev space ICT)
+# Safinum Lingua — Infrastructure IA Multilingue d'Inclusion Financière (Équipe Dev space ICT)
 
-Solution complète de l'équipe **Dev space ICT** pour le **SAFINUM Innovate Challenge 2026 — Challenge Final**.
+Solution complète d'intelligence artificielle linguistique et d'inclusion financière de l'équipe **Dev space ICT**, conçue au Cameroun et prête pour les **JCIA 2027 — Journées Camerounaises de l'Intelligence Artificielle (Cameroon AI Awards)** (*« Penser l'intelligence artificielle au Cameroun, pour le Cameroun »*).
 
-> *« Le challenge ne consiste pas simplement à traduire les services financiers. Il s'agit de construire l'infrastructure linguistique qui rend les services financiers accessibles partout. »*
+> *« Construire une infrastructure d'intelligence artificielle souveraine qui rend les services financiers accessibles à chaque Camerounais dans sa langue maternelle, avec ou sans smartphone. »*
+
+## Dossier de candidature JCIA 2027 (`DOSSIER_JCIA_2027/`)
+- [`01_Fiche_Technique_JCIA_2027_2pages.md`](DOSSIER_JCIA_2027/01_Fiche_Technique_JCIA_2027_2pages.md) — Fiche technique officielle (2 pages max, alignée sur la grille JCIA/CAIA).
+- [`02_Script_Video_Pitch_3min.md`](DOSSIER_JCIA_2027/02_Script_Video_Pitch_3min.md) — Script minuté de la vidéo de pitch (3 minutes).
+- [`03_Charte_Ethique_IA_Responsable_UNESCO.md`](DOSSIER_JCIA_2027/03_Charte_Ethique_IA_Responsable_UNESCO.md) — Charte Éthique & IA Responsable (Recommandation UNESCO / CAIPI).
+- [`04_Checklist_Soumission_jciacm.md`](DOSSIER_JCIA_2027/04_Checklist_Soumission_jciacm.md) — Guide pratique de soumission sur `https://jciacm.com/`.
+- Endpoint temps réel de transparence & conformité : `GET /api/jcia-compliance`
+- **Agent IA n8n** (Kernel Forge) : NLP, traduction NMT, TTS et pipeline IVR complet via `GET/POST /api/agent/*` — voir [`safinum-middleware/docs/N8N_AGENT_GUIDE.md`](safinum-middleware/docs/N8N_AGENT_GUIDE.md)
 
 ## Architecture du Dépôt
 
 | Dossier / Fichier | Rôle | Port |
 |---|---|---|
-| [`safinum-middleware/`](safinum-middleware/) | **Middleware REST principal (`POST /middleware`)** : USSD conversationnel (GSM-7 `<= 182` septets, 13 intentions, confirmation 2 tours `X-Trace-Id`) + Mobile & Web (`type: "ui_translation"`, 89 clés officielles, `{placeholders}` intacts, `max_chars`) + Phonétique IPA / TTS `fr-FR` / `MMS-TTS` + Dashboard Live (`/`). | `3000` |
-| [`traduction_service_google/`](traduction_service_google/) | **Projet Traduction via Modèles IA (façon Google Traduction Pro)** : inspection & correction grammaticale/orthographique de **phrases entières** (`T5` FR & EN) + traduction neuronale hors-ligne (`flagship-ai/cameroon-int8` CTranslate2 + `OPUS-MT-Bantu/Mul`) + protection financière + IPA & Audio WAV. | `3001` |
-| [`traduction_mot_a_mot/`](traduction_mot_a_mot/) | **Projet Traduction Lexicale Mot-à-Mot** : traduction mot-par-mot transparente avec alignement token-par-token, protection stricte des montants/téléphones/références, phonétique IPA/TTS et conformité GSM-7. | `3002` |
-| [`extantion-safinum-main/`](extantion-safinum-main/) | **Extension Navigateur Manifest V3 (`Safinum Lingua v0.3.0`)** + corpus CSV (`142` entrées) + 18 enregistrements audio de locuteurs natifs (`Lingua Libre` / `Wikimedia Commons`). | — |
-| [`models/`](models/) | **Modèles IA locaux téléchargés hors-ligne** (via `scripts/download_models.py` : `cameroon-int8`, `OPUS-MT`, `T5`, `MMS-TTS`, `ewondo-french-yemen2016`, `ewondo-tts-speecht5`) + [`manifest.json`](models/manifest.json). | — |
-| [`datasets/`](datasets/) | **Datasets parallèles et lexicaux** (`OlameMend/soreva`, `FredMike23/french-FULFULDE-ADAMAOUA`, `BATBAINA/fulfulde-dataset-asr-agri`, `michsethowusu/english-cameroon-pidgin_sentence-pairs_mt560`) compilés dans `safinum-middleware/app/data/cameroon_corpus_extract.json`. | — |
-| [`LIVRABLES_FINALE_SAFINUM_2026/`](LIVRABLES_FINALE_SAFINUM_2026/) | **Dossier complet des 8 livrables attendus (§11)** : PDFs, Markdowns, schémas PNG/SVG, OpenAPI JSON, traces des 10 scénarios, présentation `.pptx` et captures. | — |
-| [`docs_reference/`](docs_reference/) | Documents officiels du challenge, références phonologiques Ghɔmálá' et corpus candidats. | — |
+| [`safinum-middleware/`](safinum-middleware/) | **Middleware REST principal (`POST /middleware`)** : **6 canaux** (`USSD` GSM-7 `<= 182` septets, `Mobile`, `Web`, `SMS` 1 segment, `GAB/ATM` 47 clés, `Vocal IVR` multimodal `gemini-3.1-flash-lite`) + 152 clés UI + 40 templates bancaires + lecture audio fluide dynamique des montants/téléphones + Dashboard Live (`/`) + Conformité (`/api/jcia-compliance`) + **Agent IA n8n** (`/api/agent/*` → Kernel Forge). | `3000` |
+| [`traduction_service_google/`](traduction_service_google/) | **Service IA Traduction Neuronale** : correction grammaticale/orthographique (`T5` FR & EN) + traduction neuronale hors-ligne (`flagship-ai/cameroon-int8` CTranslate2 + `OPUS-MT-Bantu/Mul`) + anonymisation financière `{variables}` + IPA & Audio WAV. | `3001` |
+| [`traduction_mot_a_mot/`](traduction_mot_a_mot/) | **Service Traduction Lexicale Mot-à-Mot** : alignement token-par-token, protection stricte des montants/téléphones/références, phonétique IPA/TTS et conformité GSM-7. | `3002` |
+| [`extantion-safinum-main/`](extantion-safinum-main/) | **Extension Navigateur Manifest V3 (`Safinum Lingua`)** + pont vocal (`voice_bridge.js`) avec lecture dynamique fluide des montants et numéros. | — |
+| [`models/`](models/) | **Modèles IA locaux hors-ligne** (`cameroon-int8`, `OPUS-MT`, `T5`, `MMS-TTS`, `ewondo-french-yemen2016`, `ewondo-tts-speecht5`) + [`manifest.json`](models/manifest.json). | — |
+| [`datasets/`](datasets/) | **Datasets open-source vérifiés** (`OlameMend/soreva` CC-BY-4.0, `FredMike23/french-FULFULDE-ADAMAOUA`, `BATBAINA/fulfulde-dataset-asr-agri`, `michsethowusu/english-cameroon-pidgin_sentence-pairs_mt560`). | — |
+| [`DOSSIER_JCIA_2027/`](DOSSIER_JCIA_2027/) | **Pack complet de candidature JCIA 2027 / Cameroon AI Awards**. | — |
+| [`LIVRABLES_FINALE_SAFINUM_2026/`](LIVRABLES_FINALE_SAFINUM_2026/) | **Archives techniques & livrables de la finale SAFINUM 2026**. | — |
 
-## Langues prises en charge (9 langues)
-- **8 langues officielles du sandbox (ISO 639-3)** : **Duálá (`dua`)**, **Ewondo (`ewo`)**, **Ɓasaá (`bas`)**, **Ghɔmálá (`bbj`)**, **Mə̀dûmbà (`byv`)**, **Fulfulde (`fub`)**, **Français (`fr`)**, **English (`en`)**.
-- **+ Pidgin camerounais (`wes` / Kamtok)** avec **détection automatique** lorsque `language=null`.
+## Langues prises en charge (11 langues dont 9 nationales camerounaises)
+- **9 langues nationales (ISO 639-3)** : **Duálá (`dua`)**, **Ewondo (`ewo`)**, **Ɓasaá (`bas`)**, **Ghɔmálá' (`bbj`)**, **Mə̀dûmbà (`byv`)**, **Fulfulde (`fub`)**, **Haoussa (`hau`)**, **Bulu (`bum`)**, **Pidgin Camerounais / Kamtok (`wes`)**.
+- **2 langues officielles** : **Français (`fr`)**, **English (`en`)** — avec détection automatique lorsque `language=null`.
 
 ## Installation & Lancement Rapide
 

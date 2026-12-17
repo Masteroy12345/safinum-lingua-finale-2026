@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Charte Éthique &amp; IA Responsable (UNESCO / CAIPI) — Safinum Lingua</title>
+<style>
+  @page { size: A4; margin: 12mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Inter", "Segoe UI", system-ui, sans-serif; color: #0f172a; margin: 0; font-size: 9.3pt; line-height: 1.44; }
+  code { font-size: 8.3pt; word-break: break-word; }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #059669; padding-bottom: 9px; margin-bottom: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand img { height: 44px; border-radius: 8px; }
+  .brand h1 { margin: 0; font-size: 14pt; color: #0b1220; }
+  .brand .sub { font-size: 8.3pt; color: #475569; }
+  .badge { background: #059669; color: #fff; font-size: 7.6pt; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+  .card { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #059669; border-radius: 8px; padding: 9px 12px; margin-bottom: 9px; }
+  .card h2 { margin: 0 0 4px; font-size: 10.2pt; color: #0b1220; }
+  .card ul { margin: 0; padding-left: 16px; }
+  .card li { margin-bottom: 3px; }
+  .footer { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 7.4pt; color: #64748b; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/safinum_lingua_logo_1797185167776.jpg" alt="Safinum Lingua">
+      <img src="file:///home/ravel/.gemini/antigravity/brain/3fe554ee-1ce7-4d7c-b01b-9cb3abd01de7/logo_dev_space_ict_1797172881369.jpg" alt="Dev space ICT" style="height:36px;">
+      <div>
+        <h1>Charte Éthique &amp; IA Responsable</h1>
+        <div class="sub">Recommandation UNESCO &amp; Critère Éthique CAIA 2027 (CAIPI — Cameroon AI Policy Institute, 15 %)</div>
+      </div>
+    </div>
+    <span class="badge">UNESCO / CAIPI</span>
+  </div>
+
+  <div class="card">
+    <h2>1. Protection de la vie privée dès la conception (Privacy-by-Design)</h2>
+    <ul>
+      <li><strong>Anonymisation par variables dynamiques :</strong> les noms (<code>{name}</code>, <code>{beneficiary}</code>), montants (<code>{amount}</code>, <code>{fee}</code>, <code>{total}</code>), numéros de téléphone (<code>{phone}</code>) et références (<code>{reference}</code>) sont systématiquement isolés avant toute traduction.</li>
+      <li><strong>Blocage automatique des données personnelles (PII) :</strong> un contrôle automatisé garantit qu'aucun des 2 112 messages fixes du logiciel ne contient de numéro de téléphone ni de montant nominatif.</li>
+      <li><strong>Architecture hybride transparente :</strong> les canaux texte (USSD, SMS, Mobile, Web, GAB) fonctionnent 100 % hors-ligne sur des moteurs locaux ; seul l'assistant vocal avancé fait appel à <code>gemini-3.1-flash-lite</code> (avec repli local), sans persistance disque des enregistrements vocaux, et l'opération en attente est purgée immédiatement en mémoire dès confirmation ou annulation.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>2. Contrôle humain obligatoire (Human-in-the-Loop)</h2>
+    <ul>
+      <li><strong>Double validation avant tout débit :</strong> aucune opération financière irréversible n'est exécutée sur une simple intention IA ; l'usager reçoit toujours un récapitulatif complet (montant, frais exacts, bénéficiaire) dans sa langue avant confirmation explicite.</li>
+      <li><strong>Rejet explicite hors périmètre :</strong> sur le serveur vocal interactif (appel vocal / IVR), l'IA vérifie d'abord la faisabilité bancaire et rejette explicitement toute demande non bancaire ou ambiguë.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>3. Inclusion, équité et accessibilité universelle</h2>
+    <ul>
+      <li><strong>Inclusion sans smartphone :</strong> accès complet sur téléphones basiques via menus USSD (<code>*123#</code>, calibrés sur 1 écran ≤ 182 septets, norme télécom GSM-7), SMS GSM-7 optimisé 1 segment (160 septets), GAB/ATM et appel vocal (personnes peu alphabétisées ou malvoyantes).</li>
+      <li><strong>Équité territoriale :</strong> couverture de 9 langues nationales représentant les grandes aires culturelles du Cameroun, en plus du français et de l'anglais.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>4. Souveraineté linguistique et intégrité culturelle</h2>
+    <ul>
+      <li><strong>Zéro mot inventé :</strong> garde-fou automatisé interdisant les faux emprunts phonétiques ; les termes techniques sans équivalent attesté (<em>carte, PIN, FCFA</em>) restent intacts.</li>
+      <li><strong>Rigueur grammaticale :</strong> intégration des règles validées par des locuteurs natifs (ex. distinction Ewondo <code>bele</code> au présent vs <code>bili</code> à l'infinitif/futur/impératif).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>5. Transparence, traçabilité et souveraineté technologique</h2>
+    <ul>
+      <li><strong>Corpus ouverts sourcés :</strong> <code>OlameMend/soreva</code> (licence ouverte CC-BY-4.0, libre avec citation), <code>FredMike23/french-FULFULDE-ADAMAOUA</code>, <code>BATBAINA/fulfulde-dataset-asr-agri</code>, <code>michsethowusu/english-cameroon-pidgin_sentence-pairs_mt560</code>.</li>
+      <li><strong>Auditabilité temps réel :</strong> journalisation par identifiant unique de traçabilité (<code>X-Trace-Id</code>) sur le tableau de bord de suivi et lien public de conformité <code>GET /api/jcia-compliance</code>.</li>
+      <li><strong>Exécution locale hors-ligne :</strong> moteur déterministe + lexiques vérifiés, modèles allégés locaux (<code>CTranslate2</code>, <code>OPUS-MT</code>) et synthèse vocale locale de secours (<code>Meta MMS-TTS</code>) réduisant la dépendance aux clouds étrangers.</li>
+    </ul>
+  </div>
+
+  <div class="footer">
+    <span>Safinum Lingua — Équipe Dev space ICT • Candidature Cameroon AI Awards 2027</span>
+    <span>Charte Éthique UNESCO — Page 1 / 1</span>
+  </div>
+</body>
+</html>

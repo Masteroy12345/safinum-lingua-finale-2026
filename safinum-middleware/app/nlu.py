@@ -194,12 +194,12 @@ def _parse_rules(
         if ben:
             return NLUResult(Intent.TRANSFER, {"beneficiary": ben})
 
-    # 1. Cas USSD menu numérique ou raccourci *
-    if channel.lower() == "ussd" or input_type == "menu":
+    # 1. Cas USSD / IVR (dtmf) / SMS menu numérique ou raccourci *
+    if channel.lower() in ("ussd", "ivr", "sms") or input_type in ("menu", "dtmf"):
         if has_pending_tx:
             if t in {"1", "oui", "yes", "ok", "confirm", "confirmer", "yebe", "tabbitin", "tabbatar", "kanese", "kañese", "eme", "neebe", "hee", "timbisɛ", "timbise", "hémle", "hemle", "yôô", "yoo", "ŋ̀ŋ̂", "nng", "ŋ̂"}:
                 return NLUResult(Intent.CONFIRM)
-            if t in {"2", "non", "no", "cancel", "annuler", "tebe", "habbit", "soke", "joe", "jô'é", "bwa", "tehe", "kem", "timba", "shimbɛ", "bôg", "bog", "tɔ̀", "to", "ka'", "bili", "ben", "ŋŋ̀"}:
+            if t in {"2", "non", "no", "cancel", "annuler", "tebe", "habbit", "soke", "joe", "jô'é", "jô'ôé", "bwa", "tehe", "kem", "tɛ", "timba", "shimbɛ", "bôg", "bog", "tɔ̀", "to", "ka'", "koko", "ben", "ŋŋ̀"}:
                 return NLUResult(Intent.CANCEL)
 
         if "*" in t and not t.startswith("*"):
@@ -250,7 +250,7 @@ def _parse_rules(
 
     # 2b. CANCEL explicite — seulement si pas en awaiting_field actif
     if re.search(r"\b(annuler|cancel|habbit|timba|tebe|soke|jô'ôé|jô'é|jo'oe)\b", t) or (
-        has_pending_tx and not awaiting_field and re.search(r"\b(non|no|stop|bwa|tehe|kem|bôg|bog|bili|ben|ka'|a'a|momo|2)\b", t)
+        has_pending_tx and not awaiting_field and re.search(r"\b(non|no|stop|bwa|tehe|kem|tɛ|bôg|bog|koko|ben|ka'|a'a|momo|2)\b", t)
     ):
         return NLUResult(Intent.CANCEL)
 
@@ -268,20 +268,20 @@ def _parse_rules(
         return NLUResult(Intent.LANGUAGE_SWITCH, {"show_options": True})
 
     # 4. Explication de terminologie financière
-    if re.search(r"\b(c'est quoi|c'est koi|kesquoi|kézako|qu'est-ce que|explique|signifie|veut dire|definition|définition|what is|meaning|explain|wetin be|ko woni|menene|me nene|nje e ne|dze a ne|jé a ne|je a ne|kii ye|ka ba|kə ne|a ne tan|ne tân|a bek|ne nge|nge a ne)\b", t):
+    if re.search(r"\b(c'est quoi|c'est koi|kesquoi|kézako|qu'est-ce que|explique|signifie|veut dire|definition|définition|what is|meaning|explain|wetin be|ko woni|menene|me nene|nje e ne|dze a ne|jé a ne|je a ne|kii ye|ka ba|kə ne|a bek|ne nge|nge a ne)\b", t):
         for term_key, kws in TERM_KEYWORDS.items():
             if any(k in t for k in kws):
                 return NLUResult(Intent.TERM_EXPLANATION, {"term": term_key})
         return NLUResult(Intent.TERM_EXPLANATION, {"term": "frais"})
 
     # 5. Consultation de solde (avec et sans le mot "solde")
-    # Note: tester d'abord si le texte contient un verbe d'envoi pour ne pas confondre
-    # "fëb mòni" (envoyer argent) avec une consultation de solde
-    _has_transfer_verb = bool(re.search(
-        r"\b(envoyer|envoie|envoies|transferer|transférer|transfer|send|virement|aika|nel|neldude|lom|lôm|loma|lóma|lémèl|lemel|ntúm|ntum|tom|fëb|feb|njem|tondl|haaɓ|haab|yeel|mela|tuk)\b", t
+    # Note: exclure les verbes d'action (transfert, retrait, paiement, achat) pour ne pas confondre
+    # "fëb mòni" (envoyer) ou "cire kudi 3000 FCFA" (retirer) avec une consultation de solde.
+    _has_action_verb = bool(re.search(
+        r"\b(envoyer|envoie|envoies|transferer|transférer|transfer|send|virement|aika|nel|neldude|lom|lôm|loma|lóma|lémèl|lemel|ntúm|ntum|tom|fëb|feb|njem|tondl|haaɓ|haab|yeel|mela|tuk|retrait|retirer|withdraw|withdrawal|comot|cire|ittude|busa|pémés|pemes|vaa|payer|pay|biya|acheter|buy|saya|kus|anda|somb|yu|historique|history|transactions|releve|relevé|golle|tarihi|tarihina|alom|bola|bilon|bivul)\b", t
     ))
-    if not _has_transfer_verb and re.search(
-        r"\b(solde|balance|combien j'ai|combien il me reste|mon argent|voir mon compte|mon compte|moni weh remain|ceede keddiide|ceede maa|ragowar kudi|kudina|nawa ne|moné wom|mone wom|moné a li'i|mone a li'i|mòni wom|moni wom|mòni a lig|moni a lig|a lig ma|a ne va a ne tan|mone ma tabe|mone woe|moni ma dia|moni mongo|moni u nkon|moni won|nkap ya tse|nkap po|nkap bu|kudi|kuɗi|ceede|céédé|nkap|môné|mone|mòni)\b",
+    if not _has_action_verb and re.search(
+        r"\b(solde|balance|combien\s+(?:il\s+)?me\s+reste(?:\-t\-il)?|combien\s+reste(?:\-t\-il)?|(?:il\s+)?me\s+reste\s+combien|combien\s+(?:j'ai|ai\-je|y\s+a\-t\-il|je\s+poss[eè]de)|qu'est\-ce\s+qui\s+me\s+reste|argent\s+(?:disponible|restant)|mon\s+argent|voir\s+mon\s+compte|mon\s+compte|how\s+much\s+(?:do\s+i\s+have|is\s+left|remains?|money)|moni weh remain|ceede keddiide|ceede maa|ragowar kudi|kudina|nawa ne|moné wom|mone wom|moné a li'i|mone a li'i|mòni wom|moni wom|mòni a lig|moni a lig|a lig ma|a ne va a ne tan|mone ma tabe|mone woe|moni ma dia|moni mongo|moni u nkon|moni won|nkap ya tse|nkap po|nkap bu|kudi|kuɗi|ceede|céédé|nkap|môné|mone|mòni)\b",
         t,
     ):
         return NLUResult(Intent.BALANCE_INQUIRY)
