@@ -25,7 +25,12 @@ from .config import settings
 logger = logging.getLogger(__name__)
 
 # URL de l'agent n8n auto-hébergé (Kernel Forge) — chargé depuis .env
-_N8N_AGENT_URL = os.getenv("N8N_AGENT_URL", "https://n8n.kernelforge.codes/assistant")
+# Webhook live sur n8n.kernelforge.codes — workflow ID: 9vb0dYasMYmxOy8G
+# Endpoints disponibles (POST https://n8n.kernelforge.codes/webhook/assistant):
+#   task=nlp        → intent + response_text en langue locale via gemini-3.1-flash-lite
+#   task=translate  → traduction NMT via Gemini (target_language param)
+#   task=tts        → synthèse vocale ElevenLabs (audio_available=True + binary)
+_N8N_AGENT_URL = os.getenv("N8N_AGENT_URL", "https://n8n.kernelforge.codes/webhook/assistant")
 _N8N_API_KEY = os.getenv("N8N_API_KEY", "")
 
 # Timeout pour les appels à l'agent n8n (transcription audio peut être lente)
