@@ -25,6 +25,8 @@ class Settings:
     ui_phonetic_tts: bool = os.getenv("SAFINUM_UI_PHONETIC_TTS", "1") == "1"
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
     sms_send_url: str = os.getenv("SAFINUM_SMS_SEND_URL", "https://www.safinum.cm/api/v1/sms/send")
+    n8n_agent_url: str = os.getenv("N8N_AGENT_URL", "https://n8n.kernelforge.codes/assistant")
+    n8n_api_key: str = os.getenv("N8N_API_KEY", "")
 
 
 settings = Settings()
